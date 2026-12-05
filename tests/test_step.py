@@ -77,11 +77,15 @@ def test_step_is_deterministic() -> None:
 
 
 def test_diagonal_intent_never_exceeds_max_speed() -> None:
-    """Holding two directions at once, (1, 1), for 3 s tops out at exactly max speed."""
+    """Holding two directions at once, (1, 1), for 1.5 s tops out at exactly max speed.
+
+    1.5 s is enough to reach max speed (about 1.15 s) while both players stay well away
+    from the edges, which would stop part of their velocity.
+    """
     intents = Intents(attacker=Intent(move=Vec2(1, 1)), defender=Intent(move=Vec2(-1, -1)))
     state = make_state()
     generator = rng()
-    for _ in range(180):
+    for _ in range(90):
         state, _ = step(state, intents, generator, CONFIG)
         assert state.attacker.vel.length() <= CONFIG.player_max_speed + 1e-9
         assert state.defender.vel.length() <= CONFIG.player_max_speed + 1e-9
