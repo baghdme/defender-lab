@@ -105,7 +105,8 @@ def find_contacts(state: State, config: Config) -> tuple[Contact, ...]:
     4. the ball and each post
     5. each player and the edges of the area
 
-    The ball never touches an edge: it is allowed to leave the area.
+    The ball never touches an edge: it is allowed to leave the area. The ball never
+    touches the player in possession either: their dribble touches replace the bounce.
     """
     players = (("attacker", state.attacker), ("defender", state.defender))
     left, right = post_positions(config)
@@ -131,6 +132,8 @@ def find_contacts(state: State, config: Config) -> tuple[Contact, ...]:
                 )
             )
     for name, player in players:
+        if name == state.possession:
+            continue
         found.append(circle_contact("ball", ball.pos, ball.radius, name, player.pos, player.radius))
     for post_name, post_pos in posts:
         found.append(

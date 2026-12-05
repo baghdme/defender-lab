@@ -56,6 +56,11 @@ class Vec2:
             return Vec2(0.0, 0.0)
         return Vec2(self.x / length, self.y / length)
 
+    def rotated(self, angle: float) -> Vec2:
+        """Return the vector turned counter-clockwise by `angle` radians, same length."""
+        cos, sin = math.cos(angle), math.sin(angle)
+        return Vec2(self.x * cos - self.y * sin, self.x * sin + self.y * cos)
+
     def clamped(self, max_length: float) -> Vec2:
         """Return the vector shrunk to `max_length` if it is longer, unchanged otherwise.
 
