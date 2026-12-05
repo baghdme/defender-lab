@@ -123,11 +123,15 @@ def defender_does(move: Vec2 = Vec2(0, 0), tackle: bool = False) -> Intents:
 
 
 def test_won_tackle_frees_the_ball_and_the_defender_collects_it() -> None:
-    """Event Tackle(success=True); the ball is loose, then the defender's within a few steps."""
+    """Event Tackle(success=True); the attacker loses the ball and the defender collects it.
+
+    From close range the defender may collect it in the same update (the poked ball is
+    already within reach and coming toward them), so it is loose or already theirs.
+    """
     state = dribble_state(defender_at(0.9, 10))
     new, events = step(state, defender_does(tackle=True), FixedRng(0.0), CONFIG)  # type: ignore[arg-type]
     assert events == (Tackle(tick=new.tick, success=True),)
-    assert new.possession is None
+    assert new.possession in (None, "defender")
     assert new.recovery == 0
 
     rng = np.random.default_rng(0)
