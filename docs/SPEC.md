@@ -335,8 +335,9 @@ The random generator is used here for the first time. It is only ever read insid
      12 m/s relative to them and not moving away from them, can control it. (So a
      rebound off a player is never controlled, while a dribbler catching up with a heavy
      touch is.) The closer one gets it; an exact tie is
-     settled by one even random number. A defender who gains it stops the ball at their
-     feet (the ball takes the defender's velocity).
+     settled by one even random number. Whoever gains it stops the ball at their feet
+     (the ball takes their velocity), as a first touch kills the ball; otherwise a
+     standing player would "control" a rolling ball that then rolls straight over them.
    - Someone has it: they lose it if the ball is more than 2.5 m away or has left the
      area.
 10. **Goal check**, as in P2.
@@ -366,13 +367,13 @@ Events come back in the order they happened: `Tackle`, then `Shot`, then `Goal`.
   2 percentage points.
 - [x] A tackle beyond reach always misses. A miss gives 0.6 s at 30% speed with no new
   tackle; a success leaves the ball loose.
-- [ ] Shot speed matches power, the measured shot error matches calm and pressure, a
+- [x] Shot speed matches power, the measured shot error matches calm and pressure, a
   `Shot` event fires once, and there is no shot without the ball at the feet.
 - [x] A ball under 12 m/s is controlled; a faster one bounces without control.
   Possession is kept within 2.5 m and lost beyond; the closer player wins a loose ball.
 - [x] The same seed and inputs give the same game; a different seed gives different
   touches.
-- [ ] By eye: in the demo the attacker dribbles, tackles win and miss, shots go in and
+- [x] By eye: in the demo the attacker dribbles, tackles win and miss, shots go in and
   wide.
 
 ### Not in P3

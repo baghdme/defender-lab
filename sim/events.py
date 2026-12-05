@@ -31,7 +31,18 @@ class Tackle:
     success: bool
 
 
-Event = Goal | Tackle
+@dataclass(frozen=True, slots=True)
+class Shot:
+    """The attacker shot.
+
+    Attributes:
+        tick: The tick of the state `step()` returned.
+    """
+
+    tick: int
+
+
+Event = Goal | Tackle | Shot
 """Any event. Later phases add more types here."""
 
 Events = tuple[Event, ...]

@@ -22,7 +22,21 @@ ROADMAP_START = "<!-- roadmap:start -->"
 ROADMAP_END = "<!-- roadmap:end -->"
 
 DONE: frozenset[str] = frozenset(
-    {"T0.1", "T0.2", "T1.1", "T1.2", "T1.3", "T1.4", "T2.1", "T2.2", "T2.3", "T2.4", "T3.1", "T3.2"}
+    {
+        "T0.1",
+        "T0.2",
+        "T1.1",
+        "T1.2",
+        "T1.3",
+        "T1.4",
+        "T2.1",
+        "T2.2",
+        "T2.3",
+        "T2.4",
+        "T3.1",
+        "T3.2",
+        "T3.3",
+    }
 )
 
 

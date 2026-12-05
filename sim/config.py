@@ -60,6 +60,15 @@ class Config:
         recovery_time: How long the defender is off balance after a missed tackle, in
             seconds.
         recovery_speed_factor: Share of max speed while recovering.
+        shot_speed_min: Ball speed of a shot at power 0, in metres per second.
+        shot_speed_max: Ball speed of a shot at power 1, in metres per second.
+        shot_error_base: Typical direction error of any shot, in degrees.
+        shot_error_power: Extra typical error at full power, in degrees (in proportion
+            to power).
+        shot_error_pressure: Extra typical error with the defender right on the shooter,
+            in degrees, fading linearly to 0 at `pressure_range`.
+        pressure_range: Distance between the players' centres within which the defender
+            puts the shooter under pressure, in metres.
     """
 
     pitch_width: float = 68.0
@@ -93,3 +102,9 @@ class Config:
     poke_speed: float = 6.0
     recovery_time: float = 0.6
     recovery_speed_factor: float = 0.3
+    shot_speed_min: float = 15.0
+    shot_speed_max: float = 30.0
+    shot_error_base: float = 4.0
+    shot_error_power: float = 3.0
+    shot_error_pressure: float = 5.0
+    pressure_range: float = 2.0

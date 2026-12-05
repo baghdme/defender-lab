@@ -50,7 +50,7 @@ Details: [spec](docs/SPEC.md) · [decisions and reasons](docs/DECISIONS.md)
 | P0 | Setup | ✅ Done |
 | P1 | Engine core | ✅ Done |
 | P2 | Physics | ✅ Done |
-| P3 | Dribbling and tackling | 🟡 In progress |
+| P3 | Dribbling and tackling | ✅ Done |
 | P4 | Playable 1v1 | ⬜ Not started |
 | P5 | Headless and replay | ⬜ Not started |
 | M1 | Engine v1 | ⬜ Not started |
