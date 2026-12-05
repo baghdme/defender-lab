@@ -18,8 +18,21 @@ class Goal:
     tick: int
 
 
-Event = Goal
-"""Any event. Only goals exist so far; later phases add more types here."""
+@dataclass(frozen=True, slots=True)
+class Tackle:
+    """The defender tried a tackle.
+
+    Attributes:
+        tick: The tick of the state `step()` returned.
+        success: True if it won the ball (poked it loose), False if it missed.
+    """
+
+    tick: int
+    success: bool
+
+
+Event = Goal | Tackle
+"""Any event. Later phases add more types here."""
 
 Events = tuple[Event, ...]
 """Everything that happened during one update, in the order it happened."""

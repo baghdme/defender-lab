@@ -87,7 +87,7 @@ def obstacles(
     defender: Body,
     posts: tuple[Vec2, Vec2],
     config: Config,
-    ignore: str | None = None,
+    ignore: tuple[str, ...] = (),
 ) -> tuple[Obstacle, ...]:
     """The posts and both players as obstacles for the ball, in a fixed order.
 
@@ -96,15 +96,16 @@ def obstacles(
         defender: The defender at the start of the step, with this step's velocity.
         posts: Centres of the left and right posts.
         config: Gives the radii and the bounciness.
-        ignore: "attacker" or "defender" to leave that player out: the player in
-            possession, whose touches replace the bounce. None keeps both.
+        ignore: Names of players to leave out: the player in possession, whose touches
+            replace the bounce, and any player who can control the loose ball, who
+            collects it instead of bouncing it.
     """
     still = Vec2(0.0, 0.0)
     players = (("attacker", attacker), ("defender", defender))
     return tuple(
         Obstacle(player.pos, player.vel, player.radius, config.bounce_ball_player)
         for name, player in players
-        if name != ignore
+        if name not in ignore
     ) + (
         Obstacle(posts[0], still, config.post_radius, config.bounce_ball_post),
         Obstacle(posts[1], still, config.post_radius, config.bounce_ball_post),

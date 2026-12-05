@@ -7,14 +7,15 @@ import numpy as np
 from sim.collide import find_contacts, post_positions, resolve_contacts
 from sim.config import Config
 from sim.dribble import moving_away, touch
-from sim.events import Events, Goal
+from sim.events import Event, Events, Goal, Tackle
 from sim.goal import crossed_goal_line
 from sim.state import Body, Intent, Intents, State
 from sim.sweep import obstacles, sweep_ball
+from sim.tackle import attempt_tackle
 from sim.vec2 import Vec2
 
 
-def _steer_player(vel: Vec2, intent: Intent, config: Config) -> Vec2:
+def _steer_player(vel: Vec2, intent: Intent, config: Config, max_speed: float) -> Vec2:
     """A player's velocity after one update of moving toward what they wish.
 
     The target is the wish times max speed. The intent is capped at length 1, so no
@@ -25,8 +26,10 @@ def _steer_player(vel: Vec2, intent: Intent, config: Config) -> Vec2:
     The rate is braking when the target's part along the current velocity is smaller
     than the current speed (slowing down, stopping or turning back), and acceleration
     otherwise. In maths: `target · vel < vel · vel`. Standing still always accelerates.
+
+    `max_speed` is normally the config's max speed; a recovering defender gets less.
     """
-    target = intent.move.clamped(1.0) * config.player_max_speed
+    target = intent.move.clamped(1.0) * max_speed
     braking = target.dot(vel) < vel.dot(vel)
     rate = config.player_braking if braking else config.player_acceleration
     change = (target - vel).clamped(rate * config.dt)
@@ -47,16 +50,24 @@ def _slow_ball(vel: Vec2, config: Config) -> Vec2:
     return vel.normalized() * (speed - drop)
 
 
-def _steered(body: Body, intent: Intent, config: Config, ball: Body | None = None) -> Body:
+def _steered(
+    body: Body,
+    intent: Intent,
+    config: Config,
+    ball: Body | None = None,
+    speed_factor: float = 1.0,
+) -> Body:
     """A player with this step's velocity, not yet moved.
 
     Pass `ball` for the player in possession: dribble assist makes them run toward the
     ball, as fast as their wish says, while their wish's direction is kept for touches.
+    `speed_factor` scales max speed (below 1 while recovering from a missed tackle).
     """
     if ball is not None:
         to_ball = (ball.pos - body.pos).normalized()
         intent = dataclasses.replace(intent, move=to_ball * intent.move.clamped(1.0).length())
-    return dataclasses.replace(body, vel=_steer_player(body.vel, intent, config))
+    max_speed = config.player_max_speed * speed_factor
+    return dataclasses.replace(body, vel=_steer_player(body.vel, intent, config, max_speed))
 
 
 def _ball_in_area(ball: Body, config: Config) -> bool:
@@ -115,19 +126,26 @@ def step(
     Order within one update (docs/SPEC.md, P2 and P3):
 
     1. Players' velocities move toward their wishes. The player in possession runs to
-       the ball instead (dribble assist).
-    2. The player in possession gives the ball a dribble touch if it is back within
-       reach (`touch`). This is where the random generator is read.
-    3. The ball slows down.
-    4. Players move by their new velocity × dt.
-    5. The ball travels its whole path, bouncing off the first post or player it
+       the ball instead (dribble assist); a recovering defender is limited to 30% speed.
+    2. Tackle: if the defender wishes to, is not recovering and the attacker has the
+       ball, one roll decides it (`attempt_tackle`). A win pokes the ball loose toward
+       the defender; a miss starts the recovery. A `Tackle` event is returned.
+    3. The player in possession gives the ball a dribble touch if it is back within
+       reach (`touch`).
+    4. The ball slows down.
+    5. Players move by their new velocity × dt.
+    6. The ball travels its whole path, bouncing off the first post or player it
        touches (`sweep_ball`), so a fast ball cannot pass through anything. The player
-       in possession is not an obstacle: their touches replace the bounce.
-    6. All remaining contacts are gathered, then resolved (pushed apart and bounced),
+       in possession, and any player who can control the loose ball, is not an
+       obstacle: touches and collecting replace the bounce.
+    7. All remaining contacts are gathered, then resolved (pushed apart and bounced),
        which also keeps players inside the area.
-    7. Possession: the owner loses the ball beyond keep range or out of the area; a
+    8. Possession: the owner loses the ball beyond keep range or out of the area; a
        loose ball goes to a player who can control it, the closer one first.
-    8. If the ball's path crossed into the goal, a `Goal` event is returned.
+    9. If the ball's path crossed into the goal, a `Goal` event is returned.
+    10. The defender's recovery counts down.
+
+    The random generator is read only in steps 2, 3 and 8, in that order.
 
     Args:
         state: The world now.
@@ -138,32 +156,56 @@ def step(
     Returns:
         The world one update later, and the events that happened during it.
     """
+    tick = state.tick + 1
+    recovering = state.recovery > 0
     owns = state.possession
     attacker = _steered(
         state.attacker, intents.attacker, config, state.ball if owns == "attacker" else None
     )
     defender = _steered(
-        state.defender, intents.defender, config, state.ball if owns == "defender" else None
+        state.defender,
+        intents.defender,
+        config,
+        state.ball if owns == "defender" else None,
+        config.recovery_speed_factor if recovering else 1.0,
     )
     ball = state.ball
-    if state.possession is not None:
-        owner = attacker if state.possession == "attacker" else defender
-        wish = getattr(intents, state.possession).move
-        ball = touch(ball, owner, wish, rng, config) or ball
+    events: list[Event] = []
+    recovery = max(0, state.recovery - 1)
+
+    if intents.defender.tackle and not recovering and owns == "attacker":
+        won, ball = attempt_tackle(ball, attacker, defender, rng, config)
+        events.append(Tackle(tick=tick, success=won))
+        if won:
+            owns = None
+        else:
+            recovery = round(config.recovery_time / config.dt)
+
+    if owns is not None:
+        owner = attacker if owns == "attacker" else defender
+        ball = touch(ball, owner, getattr(intents, owns).move, rng, config) or ball
     ball = dataclasses.replace(ball, vel=_slow_ball(ball.vel, config))
 
-    posts = post_positions(config)
-    things = obstacles(attacker, defender, posts, config, ignore=state.possession)
+    players = (("attacker", attacker), ("defender", defender))
+    if owns is not None:
+        passes_through: tuple[str, ...] = (owns,)
+    else:
+        passes_through = tuple(name for name, p in players if _can_control(ball, p, config))
+    things = obstacles(attacker, defender, post_positions(config), config, passes_through)
     swept = sweep_ball(ball, things, config.dt)
 
     moved = dataclasses.replace(
         state,
-        tick=state.tick + 1,
+        tick=tick,
         ball=swept.ball,
         attacker=attacker.moved(config.dt),
         defender=defender.moved(config.dt),
+        possession=owns,
+        recovery=recovery,
     )
-    new_state = resolve_contacts(moved, find_contacts(moved, config), config)
+    contacts = find_contacts(moved, config, ball_ignores=passes_through)
+    new_state = resolve_contacts(moved, contacts, config)
     new_state = _update_possession(new_state, rng, config)
-    events: Events = (Goal(tick=new_state.tick),) if crossed_goal_line(swept.path, config) else ()
-    return new_state, events
+    if crossed_goal_line(swept.path, config):
+        events.append(Goal(tick=tick))
+    return new_state, tuple(events)

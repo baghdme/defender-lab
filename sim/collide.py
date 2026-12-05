@@ -93,7 +93,9 @@ def edge_contacts(name: str, body: Body, config: Config) -> tuple[Contact, ...]:
     )
 
 
-def find_contacts(state: State, config: Config) -> tuple[Contact, ...]:
+def find_contacts(
+    state: State, config: Config, ball_ignores: tuple[str, ...] | None = None
+) -> tuple[Contact, ...]:
     """Every contact in the state, gathered before any is resolved.
 
     Pairs are checked in a fixed order, so the same state always gives the same
@@ -105,9 +107,12 @@ def find_contacts(state: State, config: Config) -> tuple[Contact, ...]:
     4. the ball and each post
     5. each player and the edges of the area
 
-    The ball never touches an edge: it is allowed to leave the area. The ball never
-    touches the player in possession either: their dribble touches replace the bounce.
+    The ball never touches an edge: it is allowed to leave the area. It never touches
+    the players named in `ball_ignores` either (by default the player in possession,
+    whose dribble touches replace the bounce).
     """
+    if ball_ignores is None:
+        ball_ignores = (state.possession,) if state.possession else ()
     players = (("attacker", state.attacker), ("defender", state.defender))
     left, right = post_positions(config)
     posts = (("left post", left), ("right post", right))
@@ -132,7 +137,7 @@ def find_contacts(state: State, config: Config) -> tuple[Contact, ...]:
                 )
             )
     for name, player in players:
-        if name == state.possession:
+        if name in ball_ignores:
             continue
         found.append(circle_contact("ball", ball.pos, ball.radius, name, player.pos, player.radius))
     for post_name, post_pos in posts:

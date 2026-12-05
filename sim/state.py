@@ -41,6 +41,8 @@ class State:
         attacker: The attacking player.
         defender: The defending player.
         possession: Whose ball it is: "attacker", "defender", or None when it is loose.
+        recovery: Updates left before the defender recovers from a missed tackle; 0 when
+            they are not recovering.
     """
 
     tick: int
@@ -48,6 +50,7 @@ class State:
     attacker: Body
     defender: Body
     possession: str | None = None
+    recovery: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,9 +63,12 @@ class Intent:
     Attributes:
         move: Wanted direction and share of max speed. Length 0 means stand still,
             length 1 means full speed. Longer vectors are capped at 1 by `step()`.
+            For the player in possession it says where to take the ball.
+        tackle: True to tackle on this update. Only the defender's is read.
     """
 
     move: Vec2 = Vec2(0.0, 0.0)
+    tackle: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +89,8 @@ def _flatten(value: object) -> str:
         return "None"
     if isinstance(value, str):
         return repr(value)
+    if isinstance(value, bool):
+        return str(value)
     if isinstance(value, float):
         return value.hex()
     if isinstance(value, int):
