@@ -1,0 +1,77 @@
+# Defender Lab
+
+A top-down 2D football game on a custom Python engine, with a 1v1 defender trained by
+reinforcement learning. A game designer changes **how** the defender plays (tight and
+aggressive, or patient and standing off) with sliders, **without retraining**. A suite of
+test scenarios measures that each slider really moves the behaviour it promises.
+
+![Build progress](docs/progress.svg)
+
+## Why
+
+Reinforcement learning can produce strong game AI, but designers usually get a black box:
+to change its style, someone has to redesign rewards and retrain. This project explores
+the opposite: one trained defender whose style is a set of dials a designer can turn at
+runtime, with numbers that show what each dial does and what it costs.
+
+- **Style is a reward, skill is a body limit.** Sliders shape what the defender *wants*.
+  Weaker defenders get slower bodies and worse tackles, so they still try hard and fail
+  like a person would.
+- **Every claim is measured.** Behaviour tests run at many slider values and check that
+  the measured behaviour moves with the slider, plus a held-out set of attacks the
+  defender never trained on.
+
+## How it's built
+
+```
+sim/    the game world: state, physics, rules, step()    pure Python, no window
+app/    the real-time window: loop, input, drawing       the only place pygame is used
+tests/  unit, determinism and behaviour tests
+docs/   spec, decisions, progress picture
+```
+
+- **One pure function moves the world:** `step(state, intents, rng, config)` returns the
+  next state and what happened. It reads nothing else: no clock, no keyboard, no global
+  settings. The same inputs always give the same result, so runs replay exactly and
+  training can run headless at full speed.
+- **Fixed timestep.** The world always advances in slices of 1/60 s; the window draws
+  between them with interpolation, so the game behaves the same on every machine.
+- **Frozen state.** Every update builds a new state and never changes the old one.
+- **One input type for every controller.** Keyboard, scripted attacker and RL agent all
+  send the same `Intent`, so swapping a human for an agent changes nothing in the engine.
+
+Details: [spec](docs/SPEC.md) · [decisions and reasons](docs/DECISIONS.md)
+
+## Roadmap
+
+<!-- roadmap:start -->
+| Phase | What | Status |
+|---|---|---|
+| P0 | Setup | ✅ Done |
+| P1 | Engine core | 🟡 In progress |
+| P2 | Physics | ⬜ Not started |
+| P3 | Dribbling and tackling | ⬜ Not started |
+| P4 | Playable 1v1 | ⬜ Not started |
+| P5 | Headless and replay | ⬜ Not started |
+| M1 | Engine v1 | ⬜ Not started |
+| P6 | Baseline RL defender | ⬜ Not started |
+| P7 | Style sliders | ⬜ Not started |
+| P8 | Test scenarios | ⬜ Not started |
+| M2 | Controllable defender | ⬜ Not started |
+| P9 | Write-up | ⬜ Not started |
+| Gate | Pick extensions | ⬜ Not started |
+<!-- roadmap:end -->
+
+## Run it
+
+Requires Python 3.13.
+
+```
+python -m venv .venv
+.venv\Scripts\activate            # Windows; on macOS or Linux: source .venv/bin/activate
+pip install -e ".[dev,app]"
+
+python -m app.play                # the window (add --slow to imitate a weak computer)
+pytest                            # the tests
+python tools/progress.py          # redraw the progress picture and the roadmap table
+```
