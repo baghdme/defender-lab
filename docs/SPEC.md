@@ -262,7 +262,7 @@ the attacker can shoot; and the game always knows whose ball it is.
 | Setting | Value | Meaning |
 |---|---|---|
 | Reach | 0.7 m | Ball centre within this distance of a player's centre is at their feet |
-| Touch speed factor | 1.3 | A dribble touch sends the ball 30% faster than the player is running |
+| Touch speed factor | 1.15 | A dribble touch sends the ball 15% faster than the player is running |
 | Touch direction error | 3° | Typical (standard deviation) direction error of a touch |
 | Touch strength error | 8% | Typical strength error of a touch |
 | Tackle reach | 1.2 m | Ball further than this from the defender: the tackle always misses |
@@ -296,7 +296,10 @@ The random generator is used here for the first time. It is only ever read insid
 ### `step()` in P3, in order
 
 1. **Players' velocities move toward the wish**, as in P2. While the defender is
-   recovering, their max speed is 30% of normal.
+   recovering, their max speed is 30% of normal. **Dribble assist:** the player in
+   possession runs toward the ball instead. Their target direction is the line to the
+   ball, at the length of their wish × max speed; the direction of `move` says where
+   their touches send the ball.
 2. **Tackle.** If the defender wishes to tackle, is not recovering, and the attacker has
    the ball:
    - Ball further than the tackle reach: a miss, without a roll.
@@ -315,9 +318,9 @@ The random generator is used here for the first time. It is only ever read insid
    `bell-curve number × (4° + 3° × power + pressure)`. Possession becomes none and a
    `Shot` event is returned.
 4. **Dribble touch.** If a player has the ball, it is within reach, they wish to move,
-   and the ball is not already moving away from them in that direction faster than they
-   run: the ball's velocity becomes the wish direction turned by
-   `bell-curve number × 3°`, at the player's speed × 1.3 × (1 + bell-curve number × 8%).
+   and the ball is not moving away from them along the line from player to ball: the
+   ball's velocity becomes the wish direction turned by `bell-curve number × 3°`, at the
+   player's speed × 1.15 × (1 + bell-curve number × 8%).
 5. **The ball slows down**, as in P2.
 6. **Players move**, as in P2.
 7. **The ball travels its whole path**, as in P2, except that the player in possession is
@@ -339,13 +342,18 @@ Events come back in the order they happened: `Tackle`, then `Shot`, then `Goal`.
 ### Rules added in this phase
 
 - Random numbers come only from the `rng` passed to `step()`, read in the order above.
-- Only the player in possession gets touches and can shoot; touches are automatic, so
-  the attacker's wish to move is all a dribble needs.
+- Only the player in possession gets touches and can shoot. Touches and running to the
+  ball are automatic (dribble assist), so the attacker's wish to move is all a dribble
+  needs: it says where to take the ball and how fast.
+- A heavy touch can leave the ball loose for a moment; the dribbler wins it back by
+  catching up, under the same control rule as any loose ball.
 - A missed tackle always costs recovery: diving in is a real decision.
 
 ### Done when
 
-- [ ] An attacker dribbling straight at full speed for 10 s keeps the ball the whole time.
+- [ ] Dribbling at full speed for 10 s (straight, then a tight curve), the attacker is
+  in control at the end in at least 95% of seeded runs, and the ball is loose for
+  only brief moments in between.
 - [ ] Running at 8 m/s keeps the ball further ahead, on average, than running at 4 m/s.
 - [ ] Over 10,000 touches the measured direction and strength errors match 3° and 8%.
 - [ ] Measured tackle success at several distances and angles matches the formula within
