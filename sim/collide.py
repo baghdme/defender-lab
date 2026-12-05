@@ -1,12 +1,14 @@
-"""Collision detection: who overlaps whom, how deep, and in which direction.
+"""Collisions: finding who overlaps whom, then pushing them apart and bouncing them.
 
 Every body and post is a circle. Two circles overlap when the distance between their
 centres is less than their radii added together; exactly touching does not count.
 
-This module only finds contacts. Pushing bodies apart and bouncing them is collision
-response (T2.3), and checking the ball's whole path within a step is T2.4.
+Detection (`find_contacts`) gathers every contact first; response (`resolve_contacts`)
+then handles them one by one in the same fixed order. Checking the ball's whole path
+within a step, so a fast ball cannot pass through anything, is T2.4.
 """
 
+import dataclasses
 from dataclasses import dataclass
 
 from sim.config import Config
@@ -138,3 +140,105 @@ def find_contacts(state: State, config: Config) -> tuple[Contact, ...]:
     contacts = tuple(c for c in found if c is not None)
     edges = tuple(c for name, player in players for c in edge_contacts(name, player, config))
     return contacts + edges
+
+
+BALL = "ball"
+PLAYERS = ("attacker", "defender")
+
+
+def _kind(name: str) -> str:
+    """ "ball", "player", or "fixed" (a post or an edge, which never moves)."""
+    if name == BALL:
+        return "ball"
+    if name in PLAYERS:
+        return "player"
+    return "fixed"
+
+
+def _shares(kind_a: str, kind_b: str) -> tuple[float, float]:
+    """How much of each correction each side takes, from how heavy they are.
+
+    Two players weigh the same, so each takes half. A player weighs about 170 times
+    more than the ball, so the ball takes it all. Posts and edges never move.
+    """
+    if kind_a == kind_b == "player":
+        return 0.5, 0.5
+    if kind_a == "ball":
+        return 1.0, 0.0
+    if kind_b == "ball":
+        return 0.0, 1.0
+    if kind_a == "fixed":
+        return 0.0, 1.0
+    return 1.0, 0.0
+
+
+def _bounciness(kind_a: str, kind_b: str, config: Config) -> float:
+    """The bounciness for a pair: 0 = no bounce, 1 = perfect bounce.
+
+    Edges use 0: a player at an edge just stops moving out.
+    """
+    kinds = {kind_a, kind_b}
+    if kinds == {"player"}:
+        return config.bounce_player_player
+    if kinds == {"ball", "player"}:
+        return config.bounce_ball_player
+    if kinds == {"ball", "fixed"}:
+        return config.bounce_ball_post
+    return config.bounce_player_post
+
+
+def _body(state: State, name: str) -> Body | None:
+    """The body with this name, or None for a post or an edge."""
+    return getattr(state, name) if _kind(name) != "fixed" else None
+
+
+def resolve_contacts(state: State, contacts: tuple[Contact, ...], config: Config) -> State:
+    """Push every contact apart and fix the velocities, in the order given.
+
+    For each contact:
+
+    1. Push apart along the contact's normal by its depth, split by `_shares`.
+    2. If the two are still moving into each other along the normal, reverse that part
+       of their relative speed and scale it by the pair's bounciness. Bodies already
+       separating keep their velocities.
+
+    Each contact uses the bodies as earlier contacts left them, but its depth and normal
+    come from detection. A body squeezed between two others can keep a small overlap
+    for one step; the next step fixes it.
+
+    Args:
+        state: The world after every body has moved this step.
+        contacts: The contacts found in `state`, from `find_contacts`.
+        config: Gives the bounciness of each pair.
+
+    Returns:
+        A new state with the contacts resolved. The given state is not changed.
+    """
+    for contact in contacts:
+        kind_a, kind_b = _kind(contact.a), _kind(contact.b)
+        share_a, share_b = _shares(kind_a, kind_b)
+        a, b = _body(state, contact.a), _body(state, contact.b)
+        n = contact.normal
+
+        vel_a = a.vel if a is not None else Vec2(0.0, 0.0)
+        vel_b = b.vel if b is not None else Vec2(0.0, 0.0)
+        approach = (vel_b - vel_a).dot(n)  # below zero: moving into each other
+        push = 0.0
+        if approach < 0:
+            push = -(1 + _bounciness(kind_a, kind_b, config)) * approach
+
+        if a is not None and share_a > 0:
+            a = dataclasses.replace(
+                a,
+                pos=a.pos - n * (contact.depth * share_a),
+                vel=a.vel - n * (push * share_a),
+            )
+            state = dataclasses.replace(state, **{contact.a: a})
+        if b is not None and share_b > 0:
+            b = dataclasses.replace(
+                b,
+                pos=b.pos + n * (contact.depth * share_b),
+                vel=b.vel + n * (push * share_b),
+            )
+            state = dataclasses.replace(state, **{contact.b: b})
+    return state

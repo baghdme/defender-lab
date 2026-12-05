@@ -229,11 +229,11 @@ All values are starting points, tuned by feel once the game is playable (P4).
 - [x] A rolling ball with no contacts slows every step, stops at exactly 0 and never rolls
   backwards.
 - [x] A fast ball loses more speed per second than a slow one.
-- [ ] Two players never end a step overlapping.
-- [ ] A 10 m/s ball off a standing player comes back at 5 m/s.
+- [x] Two players never end a step overlapping.
+- [x] A 10 m/s ball off a standing player comes back at 5 m/s.
 - [ ] A 40 m/s ball aimed at a post or a player always bounces (no tunnelling).
 - [ ] A test checks that players move too little per step to pass through anything.
-- [ ] Players never leave the area; the ball can.
+- [x] Players never leave the area; the ball can.
 - [ ] A ball crossing the line between the posts gives exactly one `Goal` event; a ball
   crossing wide, or coming in from behind the goal, gives none.
 - [ ] The same state, intents and seed still give an equal new state and hash.
