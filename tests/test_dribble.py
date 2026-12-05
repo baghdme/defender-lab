@@ -311,3 +311,20 @@ def test_dribbler_runs_to_the_ball() -> None:
     new, _ = step(state, attacker_wants(Vec2(1, 0)), rng, CONFIG)
     to_ball = (state.ball.pos - state.attacker.pos).normalized()
     assert new.attacker.vel.normalized().dot(to_ball) == pytest.approx(1)
+
+
+def test_attacker_who_controls_a_rolling_ball_stops_it_at_their_feet() -> None:
+    """A ball rolling into a standing attacker is controlled and stays on the near side.
+
+    Found in the demo: a controlled ball kept rolling and passed straight over him.
+    """
+    rng = np.random.default_rng(0)
+    state = loose_state(ball(0.75, 10, vx=-5), body(0, 10), body(20, 30))
+    still = attacker_wants(Vec2(0, 0))
+    state, _ = step(state, still, rng, CONFIG)
+    assert state.possession == "attacker"
+    assert state.ball.vel == state.attacker.vel
+    for _ in range(60):
+        state, _ = step(state, still, rng, CONFIG)
+    assert state.possession == "attacker"
+    assert state.ball.pos.x > state.attacker.pos.x  # still in front, never rolled over him
