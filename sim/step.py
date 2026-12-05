@@ -6,13 +6,11 @@ import numpy as np
 
 from sim.collide import find_contacts, post_positions, resolve_contacts
 from sim.config import Config
+from sim.events import Events, Goal
+from sim.goal import crossed_goal_line
 from sim.state import Body, Intent, Intents, State
 from sim.sweep import obstacles, sweep_ball
 from sim.vec2 import Vec2
-
-Events = tuple[object, ...]
-"""What happened during one update. Still always empty; the first event type (a goal)
-arrives later in P2."""
 
 
 def _steer_player(vel: Vec2, intent: Intent, config: Config) -> Vec2:
@@ -70,6 +68,7 @@ def step(
        touches (`sweep_ball`), so a fast ball cannot pass through anything.
     5. All remaining contacts are gathered, then resolved (pushed apart and bounced),
        which also keeps players inside the area.
+    6. If the ball's path crossed into the goal, a `Goal` event is returned.
 
     Args:
         state: The world now.
@@ -95,4 +94,5 @@ def step(
         defender=defender.moved(config.dt),
     )
     new_state = resolve_contacts(moved, find_contacts(moved, config), config)
-    return new_state, ()
+    events: Events = (Goal(tick=new_state.tick),) if crossed_goal_line(swept.path, config) else ()
+    return new_state, events
