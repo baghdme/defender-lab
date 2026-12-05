@@ -38,7 +38,6 @@ GOAL_AREA_DEPTH = 5.5
 PENALTY_SPOT_DISTANCE = 11.0
 PENALTY_ARC_RADIUS = 9.15
 GOAL_DEPTH = 2.0
-POST_RADIUS = 0.06
 STRIPE_DEPTH = 5.0
 
 MIN_BALL_RADIUS_PX = 4
@@ -128,7 +127,7 @@ def _draw_goal(surface: pygame.Surface, view: View, config: Config) -> None:
         )
         y -= mesh
     pygame.draw.rect(surface, LINE_COLOUR, net, 2)
-    post_px = max(3, round(view.length_to_pixels(POST_RADIUS)))
+    post_px = max(3, round(view.length_to_pixels(config.post_radius)))
     for x in (-half, half):
         pygame.draw.circle(surface, LINE_COLOUR, _px(view, Vec2(x, 0)), post_px)
 
