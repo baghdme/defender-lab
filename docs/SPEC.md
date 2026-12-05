@@ -12,7 +12,9 @@ invariants it adds, and "done when" checks that can be tested.
 These hold in every phase.
 
 - `sim/` never imports pygame. A test enforces it.
-- `step(state, intents, rng, dt) -> (state, events)` is the only place the world changes.
+- `step(state, intents, rng, config) -> (state, events)` is the only place the world changes.
+  It reads nothing from outside its inputs: the state, what the players want, a seeded
+  random generator, and the fixed rules (`config`, which includes `dt`).
   Events (GOAL, SHOT, BALL_WON, OUT, TIMEOUT) are returned, never printed.
 - Fixed `dt = 1/60` s. In the real-time loop, frame time is clamped to 0.25 s.
 - No wall clock and no unseeded randomness in `sim/`. One seeded `numpy.random.Generator`
@@ -86,9 +88,10 @@ P1 config values:
 ### `step()`
 
 ```
-step(state, intents, rng, dt) -> (new_state, events)
+step(state, intents, rng, config) -> (new_state, events)
 ```
 
+- `dt` is read from `config.dt`; it has no other home.
 - Each player's velocity becomes `intent.move.clamped(1) × max speed`. The change is
   instant in P1; P2 replaces it with acceleration.
 - Every body's position moves by `vel × dt`. The ball keeps its velocity.
