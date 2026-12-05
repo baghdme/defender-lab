@@ -373,7 +373,7 @@ Events come back in the order they happened: `Tackle`, then `Shot`, then `Goal`.
   Possession is kept within 2.5 m and lost beyond; the closer player wins a loose ball.
 - [x] The same seed and inputs give the same game; a different seed gives different
   touches.
-- [ ] By eye: in the demo the attacker dribbles, tackles win and miss, shots go in and
+- [x] By eye: in the demo the attacker dribbles, tackles win and miss, shots go in and
   wide.
 
 ### Not in P3
