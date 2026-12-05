@@ -19,8 +19,13 @@ Press F3 for the debug overlay: tick, steps this frame, alpha, fps, game time ag
 real time, the state hash, current contacts, possession, the last tackle, recovery and
 the last goal. Esc or closing the window quits.
 
+With --keys you play the defender (blue) against the dribbling attacker from scene 4,
+again and again: arrows or WASD to move, Shift held to jockey at half speed, Space to
+tackle. A tackle shows as a short lunge line: green if it won the ball, red if it missed.
+
 Run:
-    python -m app.play          normal speed
+    python -m app.play          the demo scenes
+    python -m app.play --keys   you defend with the keyboard
     python -m app.play --slow   adds 50 ms to every frame, imitating a weak computer
 """
 
@@ -31,6 +36,7 @@ import time
 import numpy as np
 import pygame
 
+from app.controls import PressLatch, move_from_keys
 from app.interpolate import interpolate
 from app.render import draw_frame
 from app.timestep import Advance, advance
@@ -235,11 +241,50 @@ def draw_banner(screen: pygame.Surface, view: View, font: pygame.font.Font, word
     screen.blit(text, text.get_rect(center=box.center))
 
 
-def run(slow: bool) -> None:
-    """Open the window and run the fixed-timestep loop until the window is closed."""
+LUNGE_TICKS = 12
+"""How long a tackle's lunge line stays on screen, in updates (0.2 s)."""
+LUNGE_WON = (60, 220, 90)
+LUNGE_MISSED = (235, 70, 60)
+LUNGE_WIDTH_PX = 6
+
+
+def keyboard_move(pressed: pygame.key.ScancodeWrapper) -> Vec2:
+    """The defender's wish to move from the keys held right now."""
+    return move_from_keys(
+        up=pressed[pygame.K_UP] or pressed[pygame.K_w],
+        down=pressed[pygame.K_DOWN] or pressed[pygame.K_s],
+        left=pressed[pygame.K_LEFT] or pressed[pygame.K_a],
+        right=pressed[pygame.K_RIGHT] or pressed[pygame.K_d],
+        jockey=pressed[pygame.K_LSHIFT] or pressed[pygame.K_RSHIFT],
+    )
+
+
+def draw_lunge(
+    screen: pygame.Surface, view: View, state: State, toward: Vec2, won: bool, config: Config
+) -> None:
+    """A short thick line from the defender toward where the ball was when they tackled."""
+    reach = min(toward.length(), config.tackle_reach)
+    start = state.defender.pos
+    end = start + toward.normalized() * reach
+    colour = LUNGE_WON if won else LUNGE_MISSED
+    a, b = view.world_to_screen(start), view.world_to_screen(end)
+    pygame.draw.line(
+        screen, colour, (round(a[0]), round(a[1])), (round(b[0]), round(b[1])), LUNGE_WIDTH_PX
+    )
+
+
+def run(slow: bool, keys: bool) -> None:
+    """Open the window and run the fixed-timestep loop until the window is closed.
+
+    Args:
+        slow: Add a delay to every frame, imitating a weak computer.
+        keys: The person controls the defender with the keyboard, against the dribble
+            scene repeated; otherwise the demo scenes play by themselves.
+    """
     pygame.init()
     screen = pygame.display.set_mode(WINDOW_SIZE)
     pygame.display.set_caption("Defender Lab" + (" (slow)" if slow else ""))
+    pygame.key.set_repeat()  # a held key sends one key-down, never repeats
     font = pygame.font.SysFont("consolas", 18)
     banner_font = pygame.font.SysFont("arial", 64, bold=True)
     frame_limiter = pygame.time.Clock()
@@ -248,8 +293,12 @@ def run(slow: bool) -> None:
     view = View.for_config(config, *WINDOW_SIZE)
     rng = np.random.default_rng(0)
 
-    prev = curr = start_state(config)
-    scene = 0
+    scene = DRIBBLE_SCENE if keys else 0
+    prev = curr = start_scene(start_state(config), scene, config) if keys else start_state(config)
+    tackle_button = PressLatch()
+    lunge_until = 0
+    lunge_toward = Vec2(0, 0)
+    lunge_won = False
     last_goal: Goal | None = None
     last_tackle: Tackle | None = None
     banner_until = 0
@@ -270,6 +319,9 @@ def run(slow: bool) -> None:
                 running = False
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_F3:
                 show_overlay = not show_overlay
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
+                tackle_button.press()
+        held_move = keyboard_move(pygame.key.get_pressed()) if keys else Vec2(0, 0)
 
         now = time.perf_counter()
         frame = advance(accumulator, now - last, config.dt)
@@ -282,10 +334,15 @@ def run(slow: bool) -> None:
                 # The defender has won the ball: hold the picture, then the next scene.
                 frozen_ticks -= 1
                 if frozen_ticks == 0:
-                    scene, round_number = next_scene(scene, round_number)
-                    prev = curr = start_scene(curr, scene, config, round_number % 2 == 0)
+                    if not keys:
+                        scene, round_number = next_scene(scene, round_number)
+                    prev = curr = start_scene(curr, scene, config, keys or round_number % 2 == 0)
                 continue
-            curr, events = step(curr, demo_intents(curr, scene), rng, config)
+            intents = demo_intents(curr, scene)
+            if keys:
+                player = Intent(move=held_move, tackle=tackle_button.take())
+                intents = dataclasses.replace(intents, defender=player)
+            curr, events = step(curr, intents, rng, config)
             total_steps += 1
             for event in events:
                 if isinstance(event, Goal):
@@ -293,14 +350,18 @@ def run(slow: bool) -> None:
                     banner_until = total_steps + GOAL_BANNER_TICKS
                 elif isinstance(event, Tackle):
                     last_tackle = event
+                    lunge_until = total_steps + LUNGE_TICKS
+                    lunge_toward = prev.ball.pos - prev.defender.pos
+                    lunge_won = event.success
             if curr.possession == "defender":
                 frozen_ticks = BALL_WON_FREEZE_TICKS
                 continue
             ticks_since_done = ticks_since_done + 1 if ball_is_done(curr, config) else 0
             if ticks_since_done >= RESTART_DELAY_TICKS:
                 # Restart only the ball, without sliding it back across the screen.
-                scene, round_number = next_scene(scene, round_number)
-                prev = curr = start_scene(curr, scene, config, round_number % 2 == 0)
+                if not keys:
+                    scene, round_number = next_scene(scene, round_number)
+                prev = curr = start_scene(curr, scene, config, keys or round_number % 2 == 0)
                 ticks_since_done = 0
 
         lines = None
@@ -309,7 +370,10 @@ def run(slow: bool) -> None:
             lines = overlay_lines(
                 curr, frame, fps, total_steps, now - started, config, last_goal, last_tackle
             )
-        draw_frame(screen, view, config, interpolate(prev, curr, frame.alpha), font, lines)
+        shown = interpolate(prev, curr, frame.alpha)
+        draw_frame(screen, view, config, shown, font, lines)
+        if total_steps < lunge_until:
+            draw_lunge(screen, view, shown, lunge_toward, lunge_won, config)
         if frozen_ticks > 0:
             draw_banner(screen, view, banner_font, "BALL WON")
         elif total_steps < banner_until:
@@ -329,7 +393,13 @@ def main() -> None:
     parser.add_argument(
         "--slow", action="store_true", help="add 50 ms to every frame to imitate a weak computer"
     )
-    run(parser.parse_args().slow)
+    parser.add_argument(
+        "--keys",
+        action="store_true",
+        help="defend with the keyboard against the dribbling attacker",
+    )
+    args = parser.parse_args()
+    run(args.slow, args.keys)
 
 
 if __name__ == "__main__":
