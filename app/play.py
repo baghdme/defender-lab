@@ -1,15 +1,21 @@
 """Real-time window: the fixed timestep, drawing and the physics so far, working together.
 
-Four scenes play in turn, each ending 1 s after the ball stops, leaves the area or is
-won by the defender: the ball rolled along the defender's line (the defender controls
-it), a shot into the goal ("GOAL" appears), a hard shot at the left post (it bounces off
-instead of passing through), and the attacker dribbling at goal from the left (chasing
-the ball if a heavy touch leaves it loose). The defender runs right, then left,
-switching every 2 s.
+Four scenes play in turn:
+
+1. The ball rolled along the defender's line; the defender may control it.
+2. A shot into the goal ("GOAL" appears).
+3. A hard shot at the left post: it bounces off instead of passing through.
+4. The attacker dribbles at goal from the left, chasing the ball if a heavy touch leaves
+   it loose, while the defender runs at the ball and tackles within 0.6 m. Some tackles
+   win it, some miss and leave the defender slowed for 0.6 s.
+
+A scene ends 1 s after the ball stops or leaves the area. The moment the defender wins
+the ball, the picture holds for 1 s with "BALL WON", as the rules will end an attack
+there (P4). Outside scene 4 the defender runs right, then left, switching every 2 s.
 
 Press F3 for the debug overlay: tick, steps this frame, alpha, fps, game time against
-real time, the state hash, current contacts, possession and the last goal. Esc or
-closing the window quits.
+real time, the state hash, current contacts, possession, the last tackle, recovery and
+the last goal. Esc or closing the window quits.
 
 Run:
     python -m app.play          normal speed
@@ -29,7 +35,7 @@ from app.timestep import Advance, advance
 from app.view import View
 from sim.collide import find_contacts
 from sim.config import Config
-from sim.events import Goal
+from sim.events import Goal, Tackle
 from sim.state import Body, Intent, Intents, State, state_hash
 from sim.step import step
 from sim.vec2 import Vec2
@@ -67,6 +73,13 @@ RESTART_DELAY_TICKS = 60
 """Updates to wait (1 s) after the ball stops or leaves before a new one appears."""
 TURN_EVERY_TICKS = 120
 """The demo defender switches direction every this many updates (2 s)."""
+BALL_WON_FREEZE_TICKS = 60
+"""When the defender wins the ball the demo holds the picture this long (1 s), then
+moves on, as the rules will end an attack there (P4)."""
+DEMO_TACKLE_DISTANCE = 0.6
+"""In the dribble scene the defender tackles once the ball is this close, in metres."""
+DRIBBLE_DEFENDER_START = Vec2(-8, 14)
+"""Where the defender starts the dribble scene: in the attacker's path to goal."""
 
 
 def launch_ball(index: int, config: Config) -> Body:
@@ -76,9 +89,10 @@ def launch_ball(index: int, config: Config) -> Body:
 
 
 def start_scene(state: State, scene: int, config: Config) -> State:
-    """`state` with the ball, the attacker and possession set up for `scene`.
+    """`state` with the ball, the players and possession set up for `scene`.
 
-    The defender carries on where they are.
+    In the dribble scene the defender starts in the attacker's path; in the others they
+    carry on where they are.
     """
     dribble = scene == DRIBBLE_SCENE
     attacker = Body(
@@ -86,11 +100,16 @@ def start_scene(state: State, scene: int, config: Config) -> State:
         vel=Vec2(0, 0),
         radius=config.player_radius,
     )
+    defender = state.defender
+    if dribble:
+        defender = Body(pos=DRIBBLE_DEFENDER_START, vel=Vec2(0, 0), radius=config.player_radius)
     return dataclasses.replace(
         state,
         ball=launch_ball(scene, config),
         attacker=attacker,
+        defender=defender,
         possession="attacker" if dribble else None,
+        recovery=0,
     )
 
 
@@ -114,18 +133,30 @@ def ball_is_done(state: State, config: Config) -> bool:
 def demo_intents(state: State, scene: int) -> Intents:
     """What the demo players want this update.
 
-    The defender runs right, then left, switching every 2 s. In the dribble scene the
-    attacker heads for the middle of the goal with the ball, and runs at the ball when a
-    heavy touch leaves it loose; in the other scenes they stand still.
+    In the dribble scene the attacker heads for the middle of the goal with the ball,
+    runs at it when it is loose, and stops once the defender has it; the defender runs at the
+    ball, tackles once it is within 0.6 m, and stands on the ball once it is won. In
+    the other scenes the attacker stands still and the defender runs right, then left,
+    switching every 2 s.
     """
-    direction = 1.0 if (state.tick // TURN_EVERY_TICKS) % 2 == 0 else -1.0
-    defender = Intent(move=Vec2(direction, 0))
     if scene != DRIBBLE_SCENE:
-        return Intents(attacker=Intent(), defender=defender)
-    target = Vec2(0, 0) if state.possession == "attacker" else state.ball.pos
-    return Intents(
-        attacker=Intent(move=(target - state.attacker.pos).normalized()), defender=defender
-    )
+        direction = 1.0 if (state.tick // TURN_EVERY_TICKS) % 2 == 0 else -1.0
+        return Intents(attacker=Intent(), defender=Intent(move=Vec2(direction, 0)))
+    to_ball = state.ball.pos - state.defender.pos
+    if state.possession == "defender":
+        defender = Intent()  # ball won: stand on it until the scene restarts
+    else:
+        defender = Intent(
+            move=to_ball.normalized(),
+            tackle=state.possession == "attacker" and to_ball.length() <= DEMO_TACKLE_DISTANCE,
+        )
+    if state.possession == "attacker":
+        attacker = Intent(move=(Vec2(0, 0) - state.attacker.pos).normalized())
+    elif state.possession is None:
+        attacker = Intent(move=(state.ball.pos - state.attacker.pos).normalized())
+    else:
+        attacker = Intent()  # the defender has it: no running into their ball
+    return Intents(attacker=attacker, defender=defender)
 
 
 def overlay_lines(
@@ -136,6 +167,7 @@ def overlay_lines(
     real_time: float,
     config: Config,
     last_goal: Goal | None,
+    last_tackle: Tackle | None,
 ) -> list[str]:
     """The F3 overlay text, one item per line."""
     return [
@@ -145,6 +177,13 @@ def overlay_lines(
         f"state hash {state_hash(curr)}",
         "contacts " + contacts_text(curr, config),
         f"possession {curr.possession or 'loose'}",
+        "last tackle "
+        + (
+            f"{'won' if last_tackle.success else 'missed'} at tick {last_tackle.tick}"
+            if last_tackle
+            else "none"
+        ),
+        f"recovery {curr.recovery * config.dt:.2f} s",
         "last goal " + (f"at tick {last_goal.tick}" if last_goal else "none"),
     ]
 
@@ -157,9 +196,9 @@ def contacts_text(state: State, config: Config) -> str:
     return ", ".join(f"{c.a}-{c.b} {c.depth:.2f} m" for c in contacts)
 
 
-def draw_goal_banner(screen: pygame.Surface, view: View, font: pygame.font.Font) -> None:
-    """Write "GOAL" in gold on a dark, see-through box in the upper middle of the pitch."""
-    text = font.render("GOAL", True, GOAL_GOLD)
+def draw_banner(screen: pygame.Surface, view: View, font: pygame.font.Font, words: str) -> None:
+    """Write `words` in gold on a dark, see-through box in the upper middle of the pitch."""
+    text = font.render(words, True, GOAL_GOLD)
     centre = view.world_to_screen(Vec2(0, GOAL_BANNER_Y))
     box = text.get_rect(center=(round(centre[0]), round(centre[1]))).inflate(48, 16)
     backing = pygame.Surface(box.size, pygame.SRCALPHA)
@@ -184,7 +223,9 @@ def run(slow: bool) -> None:
     prev = curr = start_state(config)
     scene = 0
     last_goal: Goal | None = None
+    last_tackle: Tackle | None = None
     banner_until = 0
+    frozen_ticks = 0
     ticks_since_done = 0
     accumulator = 0.0
     total_steps = 0
@@ -208,12 +249,24 @@ def run(slow: bool) -> None:
 
         for _ in range(frame.steps):
             prev = curr
+            if frozen_ticks > 0:
+                # The defender has won the ball: hold the picture, then the next scene.
+                frozen_ticks -= 1
+                if frozen_ticks == 0:
+                    scene = (scene + 1) % len(LAUNCHES)
+                    prev = curr = start_scene(curr, scene, config)
+                continue
             curr, events = step(curr, demo_intents(curr, scene), rng, config)
             total_steps += 1
             for event in events:
                 if isinstance(event, Goal):
                     last_goal = event
                     banner_until = total_steps + GOAL_BANNER_TICKS
+                elif isinstance(event, Tackle):
+                    last_tackle = event
+            if curr.possession == "defender":
+                frozen_ticks = BALL_WON_FREEZE_TICKS
+                continue
             ticks_since_done = ticks_since_done + 1 if ball_is_done(curr, config) else 0
             if ticks_since_done >= RESTART_DELAY_TICKS:
                 # Restart only the ball, without sliding it back across the screen.
@@ -224,10 +277,14 @@ def run(slow: bool) -> None:
         lines = None
         if show_overlay:
             fps = frame_limiter.get_fps()
-            lines = overlay_lines(curr, frame, fps, total_steps, now - started, config, last_goal)
+            lines = overlay_lines(
+                curr, frame, fps, total_steps, now - started, config, last_goal, last_tackle
+            )
         draw_frame(screen, view, config, interpolate(prev, curr, frame.alpha), font, lines)
-        if total_steps < banner_until:
-            draw_goal_banner(screen, view, banner_font)
+        if frozen_ticks > 0:
+            draw_banner(screen, view, banner_font, "BALL WON")
+        elif total_steps < banner_until:
+            draw_banner(screen, view, banner_font, "GOAL")
         pygame.display.flip()
 
         if slow:
