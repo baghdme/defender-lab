@@ -1,0 +1,29 @@
+[project]
+name = "defender-lab"
+version = "0.0.1"
+description = "Top-down 2D football engine with a reinforcement-learning defender whose style designers control with sliders."
+requires-python = ">=3.13"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2",
+    "ruff==0.17.6",
+]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["sim", "app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
