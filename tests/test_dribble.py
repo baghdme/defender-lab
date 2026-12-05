@@ -228,7 +228,7 @@ def test_sweep_can_leave_out_the_player_in_possession() -> None:
     attacker, defender = body(0, 10), body(5, 10)
     posts = post_positions(CONFIG)
     assert len(obstacles(attacker, defender, posts, CONFIG)) == 4
-    remaining = obstacles(attacker, defender, posts, CONFIG, ignore="attacker")
+    remaining = obstacles(attacker, defender, posts, CONFIG, ignore=("attacker",))
     assert len(remaining) == 3
     assert all(o.pos != attacker.pos for o in remaining)
 

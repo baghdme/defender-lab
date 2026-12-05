@@ -94,15 +94,18 @@ def test_ball_is_pushed_out_of_what_it_hit() -> None:
 
 
 def test_ball_off_a_player_in_a_full_step() -> None:
-    """Through step(): a 10 m/s ball reaching a standing player bounces back at about 5 m/s.
+    """Through step(): a 16 m/s ball reaching a standing player bounces back at about 8 m/s.
 
-    Friction and drag take a little speed off during the step, so it is just under 5.
+    Since P3 a loose ball under 12 m/s is collected instead (see test_dribble.py), so this
+    uses a ball too fast to control. The 10 m/s to 5 m/s rule itself is tested above on
+    `resolve_contacts`. Friction and drag take a little speed off, so it is just under 8.
     """
-    state = make_state(ball(0, 10 + R + BALL_R + 0.1, vy=-10), FAR_ATTACKER, body(0, 10))
+    state = make_state(ball(0, 10 + R + BALL_R + 0.1, vy=-16), FAR_ATTACKER, body(0, 10))
     still = Intents(attacker=Intent(), defender=Intent())
     states = run(state, still, steps=5)
     bounced = next(s for s in states if s.ball.vel.y > 0)
-    assert bounced.ball.vel.length() == pytest.approx(5, rel=0.01)
+    assert bounced.ball.vel.length() == pytest.approx(8, rel=0.01)
+    assert bounced.possession is None
 
 
 # --- Players -----------------------------------------------------------------------------
