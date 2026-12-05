@@ -310,7 +310,8 @@ The random generator is used here for the first time. It is only ever read insid
      is side; a standing attacker counts as front. One even random number from 0 to 1
      is drawn; below the chance is a success.
    - **Success:** possession becomes none and the ball is poked toward the defender at
-     6 m/s, from where the defender usually controls it.
+     6 m/s relative to the defender (so a defender running in meets it at 6 m/s, slow
+     enough to control), from where the defender usually controls it.
    - **Miss:** the defender recovers for 0.6 s.
    - A `Tackle` event is returned either way. A tackle wish at any other time is ignored.
 3. **Shot.** If the attacker wishes to shoot, has the ball and it is within reach: the
@@ -361,9 +362,9 @@ Events come back in the order they happened: `Tackle`, then `Shot`, then `Goal`.
   control.
 - [x] Running at 8 m/s keeps the ball further ahead, on average, than running at 4 m/s.
 - [x] Over 10,000 touches the measured direction and strength errors match 3° and 8%.
-- [ ] Measured tackle success at several distances and angles matches the formula within
+- [x] Measured tackle success at several distances and angles matches the formula within
   2 percentage points.
-- [ ] A tackle beyond reach always misses. A miss gives 0.6 s at 30% speed with no new
+- [x] A tackle beyond reach always misses. A miss gives 0.6 s at 30% speed with no new
   tackle; a success leaves the ball loose.
 - [ ] Shot speed matches power, the measured shot error matches calm and pressure, a
   `Shot` event fires once, and there is no shot without the ball at the feet.
@@ -383,5 +384,9 @@ To consider later:
 - Shot accuracy depending on body shape: shooting away from the running direction is
   less accurate.
 - Imperfect first touch: controlling a fast ball can fail.
+- Body bumps on a ball someone else has: a player running into it, or a ball carried
+  into an opponent at sprint speed, sends it off hard (P2 bounce rule, around 16 m/s).
+  Found in the T3.2 demo after a won tackle; the rules (P4) end an attack once the
+  ball is won, so it does not affect play yet.
 
 Not planned yet: defender clearances, passing, fouls.
