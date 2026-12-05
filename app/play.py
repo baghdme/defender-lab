@@ -54,6 +54,9 @@ LAUNCHES: tuple[tuple[Vec2, Vec2], ...] = (
 the area, so a restart is visibly a jump and never looks like a bounce off the edge."""
 GOAL_BANNER_TICKS = 60
 """How long "GOAL" stays on screen after a goal, in updates (1 s)."""
+GOAL_GOLD = (255, 200, 40)
+GOAL_BANNER_Y = 28.0
+"""Height up the pitch, in metres, where the banner is centred: clear of every line."""
 RESTART_DELAY_TICKS = 60
 """Updates to wait (1 s) after the ball stops or leaves before a new one appears."""
 TURN_EVERY_TICKS = 120
@@ -121,11 +124,15 @@ def contacts_text(state: State, config: Config) -> str:
     return ", ".join(f"{c.a}-{c.b} {c.depth:.2f} m" for c in contacts)
 
 
-def draw_goal_banner(screen: pygame.Surface, font: pygame.font.Font) -> None:
-    """Write "GOAL" near the top centre of the window."""
-    text = font.render("GOAL", True, (255, 255, 255))
-    big = pygame.transform.scale_by(text, 3)
-    screen.blit(big, big.get_rect(midtop=(screen.get_width() // 2, 12)))
+def draw_goal_banner(screen: pygame.Surface, view: View, font: pygame.font.Font) -> None:
+    """Write "GOAL" in gold on a dark, see-through box in the upper middle of the pitch."""
+    text = font.render("GOAL", True, GOAL_GOLD)
+    centre = view.world_to_screen(Vec2(0, GOAL_BANNER_Y))
+    box = text.get_rect(center=(round(centre[0]), round(centre[1]))).inflate(48, 16)
+    backing = pygame.Surface(box.size, pygame.SRCALPHA)
+    pygame.draw.rect(backing, (0, 0, 0, 170), backing.get_rect(), border_radius=12)
+    screen.blit(backing, box)
+    screen.blit(text, text.get_rect(center=box.center))
 
 
 def run(slow: bool) -> None:
@@ -134,6 +141,7 @@ def run(slow: bool) -> None:
     screen = pygame.display.set_mode(WINDOW_SIZE)
     pygame.display.set_caption("Defender Lab" + (" (slow)" if slow else ""))
     font = pygame.font.SysFont("consolas", 18)
+    banner_font = pygame.font.SysFont("arial", 64, bold=True)
     frame_limiter = pygame.time.Clock()
 
     config = Config()
@@ -187,7 +195,7 @@ def run(slow: bool) -> None:
             lines = overlay_lines(curr, frame, fps, total_steps, now - started, config, last_goal)
         draw_frame(screen, view, config, interpolate(prev, curr, frame.alpha), font, lines)
         if total_steps < banner_until:
-            draw_goal_banner(screen, font)
+            draw_goal_banner(screen, view, banner_font)
         pygame.display.flip()
 
         if slow:
