@@ -250,3 +250,125 @@ All values are starting points, tuned by feel once the game is playable (P4).
   than braking (about 0.67 s from full speed), which a trained agent could exploit. To
   fix in the rules phase, for example with a run-off strip past the lines where players
   must brake normally, or by ending the episode when a player leaves the area.
+
+## P3 Ball play
+
+**Goal:** football happens. The attacker dribbles with small, imperfect touches; the
+defender tackles with a chance that depends on distance and angle and pays for a miss;
+the attacker can shoot; and the game always knows whose ball it is.
+
+### Config added in this phase
+
+| Setting | Value | Meaning |
+|---|---|---|
+| Reach | 0.7 m | Ball centre within this distance of a player's centre is at their feet |
+| Touch speed factor | 1.3 | A dribble touch sends the ball 30% faster than the player is running |
+| Touch direction error | 3° | Typical (standard deviation) direction error of a touch |
+| Touch strength error | 8% | Typical strength error of a touch |
+| Tackle reach | 1.2 m | Ball further than this from the defender: the tackle always misses |
+| Tackle sure distance | 0.5 m | Ball this close or closer: the distance does not lower the chance |
+| Tackle best chance | 85% | Chance from the front at the sure distance |
+| Tackle angle factors | front 1.0, side 0.6, behind 0.3 | Multiply the chance by where the defender is relative to the attacker's running direction |
+| Recovery time | 0.6 s | After a missed tackle |
+| Recovery speed factor | 0.3 | Share of max speed while recovering |
+| Shot speed | 15 to 30 m/s | Power 0 to 1 maps linearly onto this range |
+| Shot error, base | 4° | Typical direction error of any shot |
+| Shot error, power | +3° | Added at full power, in proportion to power |
+| Shot error, pressure | up to +5° | Added when the defender is within 2 m, growing linearly from 0 at 2 m to 5° at 0 m |
+| Control speed limit | 12 m/s | A loose ball faster than this, relative to the player, cannot be controlled; it just bounces |
+| Keep range | 2.5 m | A player keeps possession while the ball stays within this distance |
+
+All values are starting points, tuned by feel once the game is playable (P4).
+
+### Types changed or added
+
+| Type | Change |
+|---|---|
+| `Intent` | Adds `tackle: bool` (default false) and `shoot: Shoot or None` (default none). Only the defender's `tackle` and the attacker's `shoot` are read. |
+| `Shoot` | New. `target: Vec2` (the point aimed at) and `power` (0 to 1). |
+| `State` | Adds `possession` ("attacker", "defender" or none) and `recovery` (updates left of the defender's recovery, 0 when not recovering). The state hash covers both. |
+| `Shot` | New event. `tick`. |
+| `Tackle` | New event. `tick` and `success: bool`. |
+
+The random generator is used here for the first time. It is only ever read inside
+`step()`, in the fixed order below, so the same seed and inputs always give the same game.
+
+### `step()` in P3, in order
+
+1. **Players' velocities move toward the wish**, as in P2. While the defender is
+   recovering, their max speed is 30% of normal.
+2. **Tackle.** If the defender wishes to tackle, is not recovering, and the attacker has
+   the ball:
+   - Ball further than the tackle reach: a miss, without a roll.
+   - Otherwise the chance is `best chance × distance factor × angle factor`. The distance
+     factor is 1 up to 0.5 m and falls linearly to 0 at 1.2 m (ball centre to defender
+     centre). The angle is between the attacker's running direction and the line from
+     the attacker to the defender: within 45° is front, beyond 135° is behind, between
+     is side; a standing attacker counts as front. One even random number from 0 to 1
+     is drawn; below the chance is a success.
+   - **Success:** possession becomes none and the ball is poked toward the defender at
+     6 m/s, from where the defender usually controls it.
+   - **Miss:** the defender recovers for 0.6 s.
+   - A `Tackle` event is returned either way. A tackle wish at any other time is ignored.
+3. **Shot.** If the attacker wishes to shoot, has the ball and it is within reach: the
+   ball leaves at `15 + 15 × power` m/s toward the target, turned by
+   `bell-curve number × (4° + 3° × power + pressure)`. Possession becomes none and a
+   `Shot` event is returned.
+4. **Dribble touch.** If a player has the ball, it is within reach, they wish to move,
+   and the ball is not already moving away from them in that direction faster than they
+   run: the ball's velocity becomes the wish direction turned by
+   `bell-curve number × 3°`, at the player's speed × 1.3 × (1 + bell-curve number × 8%).
+5. **The ball slows down**, as in P2.
+6. **Players move**, as in P2.
+7. **The ball travels its whole path**, as in P2, except that the player in possession is
+   not an obstacle: their touches replace the bounce.
+8. **Remaining contacts are gathered, then resolved**, as in P2, skipping the ball and
+   the player in possession.
+9. **Possession.**
+   - Nobody has it: each player with the ball within reach and moving slower than
+     12 m/s relative to them can control it. The closer one gets it; an exact tie is
+     settled by one even random number. A defender who gains it stops the ball at their
+     feet (the ball takes the defender's velocity).
+   - Someone has it: they lose it if the ball is more than 2.5 m away or has left the
+     area.
+10. **Goal check**, as in P2.
+11. The defender's recovery counts down by 1; `tick` goes up by 1.
+
+Events come back in the order they happened: `Tackle`, then `Shot`, then `Goal`.
+
+### Rules added in this phase
+
+- Random numbers come only from the `rng` passed to `step()`, read in the order above.
+- Only the player in possession gets touches and can shoot; touches are automatic, so
+  the attacker's wish to move is all a dribble needs.
+- A missed tackle always costs recovery: diving in is a real decision.
+
+### Done when
+
+- [ ] An attacker dribbling straight at full speed for 10 s keeps the ball the whole time.
+- [ ] Running at 8 m/s keeps the ball further ahead, on average, than running at 4 m/s.
+- [ ] Over 10,000 touches the measured direction and strength errors match 3° and 8%.
+- [ ] Measured tackle success at several distances and angles matches the formula within
+  2 percentage points.
+- [ ] A tackle beyond reach always misses. A miss gives 0.6 s at 30% speed with no new
+  tackle; a success leaves the ball loose.
+- [ ] Shot speed matches power, the measured shot error matches calm and pressure, a
+  `Shot` event fires once, and there is no shot without the ball at the feet.
+- [ ] A ball under 12 m/s is controlled; a faster one bounces without control.
+  Possession is kept within 2.5 m and lost beyond; the closer player wins a loose ball.
+- [ ] The same seed and inputs give the same game; a different seed gives different
+  touches.
+- [ ] By eye: in the demo the attacker dribbles, tackles win and miss, shots go in and
+  wide.
+
+### Not in P3
+
+To consider later:
+
+- Tackle chance also depending on attacker skill, and on whether the ball is between
+  touches or at the feet.
+- Shot accuracy depending on body shape: shooting away from the running direction is
+  less accurate.
+- Imperfect first touch: controlling a fast ball can fail.
+
+Not planned yet: defender clearances, passing, fouls.

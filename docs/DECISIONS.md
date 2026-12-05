@@ -42,6 +42,16 @@ that replaces it, so the reasoning stays on record.
 | 2026-12-05 | **A goal is the ball's path crossing the line**, whole ball over, between the posts; first event `Goal(tick)` | Fires exactly once with no extra memory, and a ball entering from behind the goal never counts. |
 | 2026-12-05 | **Net physics later** | After a goal the play ends, so what the ball does in the net does not affect the game yet. |
 
+## Ball play
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-06 | **Dribbling by touches**: the ball rolls free and is pushed ahead whenever it comes back within reach, 30% faster than the run | Real dribbling is touch, run, touch. Between touches the ball is free, so the defender has honest windows, and running faster opens bigger ones. A sticky ball would leave only a tackle roll; pure bumping cannot be controlled. |
+| 2026-12-06 | **Small seeded randomness on touches** (about 3° and 8%) | Real touches are imperfect, and the RL defender must read the ball instead of memorising a fixed rhythm. Attacker skill becomes the size of the error. Seeded, so replays still match. |
+| 2026-12-06 | **Tackle chance from distance and angle; a miss costs 0.6 s at 30% speed** | Always-successful tackles make defending trivial. The cost of a miss is what makes diving in a decision, which the style sliders will trade off. Attacker skill and ball state may join the chance later. |
+| 2026-12-06 | **Shot error grows with power and pressure** (4° base, +3° at full power, up to +5° within 2 m) | There is no goalkeeper, so perfect shots would score from anywhere. Pressure gives the defender a reason to close shooters down. Body shape may be added later. |
+| 2026-12-06 | **Possession in the state**, gained within reach under 12 m/s relative, kept within 2.5 m, closer player wins | Touches, shots, tackles and later "ball won" all need to know whose ball it is. Hard shots still bounce off as blocks. Imperfect first touch may be added later. |
+
 ## Tooling and workflow
 
 | Date | Decision | Why |
