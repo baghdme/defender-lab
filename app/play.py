@@ -5,7 +5,7 @@ it stops or leaves. The defender runs left, then right, switching every 2 s, to 
 acceleration and braking; the attacker stands still.
 
 Press F3 for the debug overlay: tick, steps this frame, alpha, fps, game time against
-real time, and the state hash. Esc or closing the window quits.
+real time, the state hash and current contacts. Esc or closing the window quits.
 
 Run:
     python -m app.play          normal speed
@@ -23,6 +23,7 @@ from app.interpolate import interpolate
 from app.render import draw_frame
 from app.timestep import Advance, advance
 from app.view import View
+from sim.collide import find_contacts
 from sim.config import Config
 from sim.state import Body, Intent, Intents, State, state_hash
 from sim.step import step
@@ -74,7 +75,16 @@ def overlay_lines(
         f"fps {fps:5.1f}",
         f"game time {total_steps * config.dt:7.2f} s   real time {real_time:7.2f} s",
         f"state hash {state_hash(curr)}",
+        "contacts " + contacts_text(curr, config),
     ]
+
+
+def contacts_text(state: State, config: Config) -> str:
+    """Current contacts for the overlay, such as "attacker-defender 0.10 m", or "none"."""
+    contacts = find_contacts(state, config)
+    if not contacts:
+        return "none"
+    return ", ".join(f"{c.a}-{c.b} {c.depth:.2f} m" for c in contacts)
 
 
 def run(slow: bool) -> None:
