@@ -1,7 +1,7 @@
 """Real-time window: the fixed timestep, drawing and the physics so far, working together.
 
-The ball is rolled from the left touchline along the defender's line, slows down on the
-grass, bounces off the players, and starts over once it stops or leaves the area. The
+The ball is rolled from the left side along the defender's line, slows down on the
+grass, bounces off the players, and starts over 1 s after it stops or leaves the area. The
 defender runs right, then left, switching every 2 s, and shoves the attacker, who stands
 in its path.
 
@@ -37,18 +37,22 @@ SLOW_FRAME_DELAY = 0.05
 """Extra seconds added to every frame with --slow."""
 BALL_START_SPEED = 15.0
 """Speed the demo ball is rolled at, in metres per second. It rolls about 49 m."""
+BALL_START_X = -25.0
+"""Where the demo ball starts, in metres. Inside the area, so a restart is visibly a
+jump and never looks like a bounce off the edge."""
+RESTART_DELAY_TICKS = 60
+"""Updates to wait (1 s) after the ball stops or leaves before a new one appears."""
 TURN_EVERY_TICKS = 120
 """The demo defender switches direction every this many updates (2 s)."""
 
 
 def start_state(config: Config) -> State:
-    """The demo's starting state: ball at the left touchline rolling right along y = 10,
+    """The demo's starting state: ball on the left rolling right along y = 10,
     the defender in its path, and the attacker standing further along the same line."""
-    half_width = config.pitch_width / 2
     ball_vel = Vec2(BALL_START_SPEED, 0)
     return State(
         tick=0,
-        ball=Body(pos=Vec2(-half_width, 10), vel=ball_vel, radius=config.ball_radius),
+        ball=Body(pos=Vec2(BALL_START_X, 10), vel=ball_vel, radius=config.ball_radius),
         attacker=Body(pos=Vec2(12, 10), vel=Vec2(0, 0), radius=config.player_radius),
         defender=Body(pos=Vec2(0, 10), vel=Vec2(0, 0), radius=config.player_radius),
     )
@@ -104,6 +108,7 @@ def run(slow: bool) -> None:
     rng = np.random.default_rng(0)
 
     prev = curr = start_state(config)
+    ticks_since_done = 0
     accumulator = 0.0
     total_steps = 0
     show_overlay = False
@@ -128,10 +133,12 @@ def run(slow: bool) -> None:
             prev = curr
             curr, _events = step(curr, demo_intents(curr.tick), rng, config)
             total_steps += 1
-            if ball_is_done(curr, config):
+            ticks_since_done = ticks_since_done + 1 if ball_is_done(curr, config) else 0
+            if ticks_since_done >= RESTART_DELAY_TICKS:
                 # Restart only the ball, without sliding it back across the screen.
                 ball = start_state(config).ball
                 prev = curr = dataclasses.replace(curr, ball=ball)
+                ticks_since_done = 0
 
         lines = None
         if show_overlay:
