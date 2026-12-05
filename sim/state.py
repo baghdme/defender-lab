@@ -54,6 +54,19 @@ class State:
 
 
 @dataclass(frozen=True, slots=True)
+class Shoot:
+    """A wish to shoot.
+
+    Attributes:
+        target: The point aimed at, in metres (for example a corner of the goal).
+        power: How hard, from 0 to 1. Harder is faster and less accurate.
+    """
+
+    target: Vec2
+    power: float
+
+
+@dataclass(frozen=True, slots=True)
 class Intent:
     """What one player wants to do for one update.
 
@@ -65,10 +78,12 @@ class Intent:
             length 1 means full speed. Longer vectors are capped at 1 by `step()`.
             For the player in possession it says where to take the ball.
         tackle: True to tackle on this update. Only the defender's is read.
+        shoot: A shot to take on this update, or None. Only the attacker's is read.
     """
 
     move: Vec2 = Vec2(0.0, 0.0)
     tackle: bool = False
+    shoot: Shoot | None = None
 
 
 @dataclass(frozen=True, slots=True)

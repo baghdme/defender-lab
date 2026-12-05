@@ -7,8 +7,9 @@ import numpy as np
 from sim.collide import find_contacts, post_positions, resolve_contacts
 from sim.config import Config
 from sim.dribble import moving_away, touch
-from sim.events import Event, Events, Goal, Tackle
+from sim.events import Event, Events, Goal, Shot, Tackle
 from sim.goal import crossed_goal_line
+from sim.shoot import shoot_ball
 from sim.state import Body, Intent, Intents, State
 from sim.sweep import obstacles, sweep_ball
 from sim.tackle import attempt_tackle
@@ -130,8 +131,10 @@ def step(
     2. Tackle: if the defender wishes to, is not recovering and the attacker has the
        ball, one roll decides it (`attempt_tackle`). A win pokes the ball loose toward
        the defender; a miss starts the recovery. A `Tackle` event is returned.
-    3. The player in possession gives the ball a dribble touch if it is back within
-       reach (`touch`).
+    3. Shot: if the attacker wishes to shoot and has the ball within reach, it leaves
+       toward the target with a random error (`shoot_ball`), becomes loose, and a
+       `Shot` event is returned. Otherwise the player in possession gives the ball a
+       dribble touch if it is back within reach (`touch`).
     4. The ball slows down.
     5. Players move by their new velocity × dt.
     6. The ball travels its whole path, bouncing off the first post or player it
@@ -180,6 +183,13 @@ def step(
             owns = None
         else:
             recovery = round(config.recovery_time / config.dt)
+
+    shoot = intents.attacker.shoot
+    at_feet = (ball.pos - attacker.pos).length() <= config.reach
+    if shoot is not None and owns == "attacker" and at_feet:
+        ball = shoot_ball(ball, attacker, defender, shoot, rng, config)
+        owns = None
+        events.append(Shot(tick=tick))
 
     if owns is not None:
         owner = attacker if owns == "attacker" else defender
