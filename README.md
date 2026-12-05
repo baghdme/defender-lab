@@ -49,7 +49,7 @@ Details: [spec](docs/SPEC.md) · [decisions and reasons](docs/DECISIONS.md)
 |---|---|---|
 | P0 | Setup | ✅ Done |
 | P1 | Engine core | ✅ Done |
-| P2 | Physics | 🟡 In progress |
+| P2 | Physics | ✅ Done |
 | P3 | Dribbling and tackling | ⬜ Not started |
 | P4 | Playable 1v1 | ⬜ Not started |
 | P5 | Headless and replay | ⬜ Not started |
