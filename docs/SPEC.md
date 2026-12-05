@@ -237,7 +237,7 @@ All values are starting points, tuned by feel once the game is playable (P4).
 - [x] A ball crossing the line between the posts gives exactly one `Goal` event; a ball
   crossing wide, or coming in from behind the goal, gives none.
 - [x] The same state, intents and seed still give an equal new state and hash.
-- [ ] By eye: in the demo the ball rolls to a stop, bounces off players and posts, and
+- [x] By eye: in the demo the ball rolls to a stop, bounces off players and posts, and
   resets after a goal or when it leaves the area.
 
 ### Not in P2
