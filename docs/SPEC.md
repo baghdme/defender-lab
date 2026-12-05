@@ -501,9 +501,9 @@ On screen during play: attack number out of 20, defended, conceded, neutral.
 
 ### Done when
 
-- [ ] One Space press gives exactly one tackle, whether its frame runs 0, 1 or 3 steps;
+- [x] One Space press gives exactly one tackle, whether its frame runs 0, 1 or 3 steps;
   holding Space does not tackle again.
-- [ ] Shift halves the defender's top speed.
+- [x] Shift halves the defender's top speed.
 - [ ] Over 1,000 seeded attacks all four moves and both sides appear, and the same seed
   gives the same attack.
 - [ ] Every start is inside the ranges, with the defender goal-side.
@@ -521,3 +521,8 @@ To consider later:
 - A gamepad (analog stick), alongside the keyboard.
 - Playing as the attacker against the RL defender.
 - Play on after the ball is won, until the defender clears it (needs a clearance action).
+- A real slide tackle as a second, riskier tackle: longer reach, the body slides, longer
+  on the ground after a miss. To decide with the RL defender's actions (P6).
+
+Planned before the M1 GIF: a visuals task replacing the dots with simple animated
+top-down players (running legs, a slide pose on a tackle). Drawing only.
