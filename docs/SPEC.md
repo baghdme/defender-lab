@@ -130,15 +130,16 @@ states have the same hash only if every field matches.
 
 ### Done when
 
-- [ ] One `step()` moves a body by exactly `vel × dt` and adds 1 to `tick`.
-- [ ] The state given to `step()` is unchanged afterwards.
-- [ ] The same state, intents and seed give an equal new state and an equal hash.
-- [ ] A diagonal intent such as (1, 1) never produces a speed above max speed.
-- [ ] 10 s of made-up frames, including slow 0.1 s frames, produce exactly 600 steps.
-- [ ] A single 2 s frame is counted as 0.25 s.
-- [ ] `world_to_screen` maps known points to known pixels, including the y flip.
-- [ ] No module in `sim/` imports pygame.
-- [ ] By eye: a moving dot looks smooth when drawing is slowed on purpose.
+- [x] One `step()` moves a body by exactly `vel × dt` and adds 1 to `tick`.
+- [x] The state given to `step()` is unchanged afterwards.
+- [x] The same state, intents and seed give an equal new state and an equal hash.
+- [x] A diagonal intent such as (1, 1) never produces a speed above max speed.
+- [x] 10 s of made-up frames, including slow 0.1 s frames, produce exactly 600 steps.
+- [x] A single 2 s frame is counted as 0.25 s.
+- [x] `world_to_screen` maps known points to known pixels, including the y flip.
+- [x] No module in `sim/` imports pygame.
+- [x] By eye: a moving dot looks smooth when drawing is slowed on purpose. (With
+  `--slow`, frames are visibly skipped but the ball crosses at the same speed.)
 
 ### Not in P1
 

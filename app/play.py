@@ -1,11 +1,8 @@
-"""Real-time window for P1: shows the fixed timestep and interpolation working.
+"""Real-time window for P1: the fixed timestep, interpolation and pitch drawing working.
 
 The ball rolls across the playing area and starts over when it leaves. Both players
-stand still. A text line compares game time (steps / 60) with real time: they should
-match at any frame rate.
-
-Drawing here is deliberately rough (fixed scale, no pitch lines); proper drawing
-arrives in T1.3.
+stand still. Press F3 for the debug overlay: tick, steps this frame, alpha, fps, game
+time against real time, and the state hash. Esc or closing the window quits.
 
 Run:
     python -m app.play          normal speed
@@ -19,25 +16,19 @@ import numpy as np
 import pygame
 
 from app.interpolate import interpolate
-from app.timestep import advance
+from app.render import draw_frame
+from app.timestep import Advance, advance
+from app.view import View
 from sim.config import Config
-from sim.state import Body, Intent, Intents, State
+from sim.state import Body, Intent, Intents, State, state_hash
 from sim.step import step
 from sim.vec2 import Vec2
 
-WINDOW_SIZE = (1000, 560)
-PIXELS_PER_METRE = 14
-MARGIN = 24
+WINDOW_SIZE = (1280, 720)
 FRAME_CAP = 240
 """Most frames drawn per second, so the window does not keep a CPU core busy."""
 SLOW_FRAME_DELAY = 0.05
 """Extra seconds added to every frame with --slow."""
-
-GRASS = (34, 120, 60)
-WHITE = (240, 240, 240)
-ATTACKER_COLOUR = (220, 60, 60)
-DEFENDER_COLOUR = (60, 110, 220)
-TEXT_COLOUR = (255, 255, 255)
 
 
 def start_state(config: Config) -> State:
@@ -56,48 +47,46 @@ def ball_has_left(state: State, config: Config) -> bool:
     return state.ball.pos.x > config.pitch_width / 2
 
 
-def to_pixels(pos: Vec2, config: Config) -> tuple[int, int]:
-    """Rough metres-to-pixels conversion for this demo; T1.3 replaces it.
-
-    x = -half width lands at the left margin; y is flipped so up the pitch is up.
-    """
-    x = MARGIN + (pos.x + config.pitch_width / 2) * PIXELS_PER_METRE
-    y = WINDOW_SIZE[1] - MARGIN - pos.y * PIXELS_PER_METRE
-    return round(x), round(y)
-
-
-def draw_body(
-    screen: pygame.Surface, body: Body, colour: tuple[int, int, int], config: Config
-) -> None:
-    """Draw one body as a filled circle, at least 4 pixels across so the ball is visible."""
-    radius_px = max(4, round(body.radius * PIXELS_PER_METRE))
-    pygame.draw.circle(screen, colour, to_pixels(body.pos, config), radius_px)
+def overlay_lines(
+    curr: State, frame: Advance, fps: float, total_steps: int, real_time: float, config: Config
+) -> list[str]:
+    """The F3 overlay text, one item per line."""
+    return [
+        f"tick {curr.tick}   steps this frame {frame.steps}   alpha {frame.alpha:.2f}",
+        f"fps {fps:5.1f}",
+        f"game time {total_steps * config.dt:7.2f} s   real time {real_time:7.2f} s",
+        f"state hash {state_hash(curr)}",
+    ]
 
 
 def run(slow: bool) -> None:
     """Open the window and run the fixed-timestep loop until the window is closed."""
     pygame.init()
     screen = pygame.display.set_mode(WINDOW_SIZE)
-    pygame.display.set_caption("Defender Lab: fixed timestep demo" + (" (slow)" if slow else ""))
-    font = pygame.font.SysFont(None, 24)
+    pygame.display.set_caption("Defender Lab" + (" (slow)" if slow else ""))
+    font = pygame.font.SysFont("consolas", 18)
     frame_limiter = pygame.time.Clock()
 
     config = Config()
+    view = View.for_config(config, *WINDOW_SIZE)
     rng = np.random.default_rng(0)
     stand_still = Intents(attacker=Intent(), defender=Intent())
 
     prev = curr = start_state(config)
     accumulator = 0.0
     total_steps = 0
+    show_overlay = False
     started = last = time.perf_counter()
 
     running = True
     while running:
         for event in pygame.event.get():
-            if event.type == pygame.QUIT or (
-                event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
-            ):
+            if event.type == pygame.QUIT:
                 running = False
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                running = False
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_F3:
+                show_overlay = not show_overlay
 
         now = time.perf_counter()
         frame = advance(accumulator, now - last, config.dt)
@@ -112,19 +101,11 @@ def run(slow: bool) -> None:
                 # Restart without sliding the ball back across the screen.
                 prev = curr = start_state(config)
 
-        drawn = interpolate(prev, curr, frame.alpha)
-        screen.fill(GRASS)
-        draw_body(screen, drawn.attacker, ATTACKER_COLOUR, config)
-        draw_body(screen, drawn.defender, DEFENDER_COLOUR, config)
-        draw_body(screen, drawn.ball, WHITE, config)
-
-        game_time = total_steps * config.dt
-        real_time = now - started
-        info = (
-            f"steps {total_steps}   game time {game_time:6.2f} s   real time {real_time:6.2f} s"
-            f"   fps {frame_limiter.get_fps():5.1f}"
-        )
-        screen.blit(font.render(info, True, TEXT_COLOUR), (10, 8))
+        lines = None
+        if show_overlay:
+            fps = frame_limiter.get_fps()
+            lines = overlay_lines(curr, frame, fps, total_steps, now - started, config)
+        draw_frame(screen, view, config, interpolate(prev, curr, frame.alpha), font, lines)
         pygame.display.flip()
 
         if slow:
