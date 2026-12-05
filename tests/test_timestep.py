@@ -24,10 +24,7 @@ def run_frames(frame_times: list[float]) -> tuple[int, list[float]]:
 
 
 def test_ten_seconds_of_slow_frames_gives_600_steps() -> None:
-    """100 frames of 0.1 s (a slow machine at 10 fps) are 10 s, so exactly 600 steps.
-
-    0.1 cannot be stored exactly as a float, so a naive accumulator ends at 599.
-    """
+    """100 frames of 0.1 s (a slow machine at 10 fps) are 10 s, so exactly 600 steps."""
     steps, _ = run_frames([0.1] * 100)
     assert steps == 600
 
@@ -42,7 +39,11 @@ def test_ten_seconds_of_slow_frames_gives_600_steps() -> None:
     ],
 )
 def test_ten_seconds_at_any_frame_rate_gives_600_steps(label: str, frames: list[float]) -> None:
-    """Whatever the frame rate, 10 s of real time is 600 steps of game time."""
+    """Whatever the frame rate, 10 s of real time is 600 steps of game time.
+
+    Frame times like 1/144 s cannot be stored exactly as floats. Without a rounding
+    tolerance, 1440 of them give 599 steps instead of 600.
+    """
     steps, _ = run_frames(frames)
     assert steps == 600, label
 
