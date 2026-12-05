@@ -4,9 +4,10 @@ import dataclasses
 
 import numpy as np
 
-from sim.collide import find_contacts, resolve_contacts
+from sim.collide import find_contacts, post_positions, resolve_contacts
 from sim.config import Config
 from sim.state import Body, Intent, Intents, State
+from sim.sweep import obstacles, sweep_ball
 from sim.vec2 import Vec2
 
 Events = tuple[object, ...]
@@ -47,15 +48,9 @@ def _slow_ball(vel: Vec2, config: Config) -> Vec2:
     return vel.normalized() * (speed - drop)
 
 
-def _drive_player(body: Body, intent: Intent, config: Config) -> Body:
-    """Steer a player toward their intent, then move them by the new velocity × dt."""
-    vel = _steer_player(body.vel, intent, config)
-    return dataclasses.replace(body, vel=vel).moved(config.dt)
-
-
-def _roll_ball(ball: Body, config: Config) -> Body:
-    """Slow the ball down, then move it by the new velocity × dt."""
-    return dataclasses.replace(ball, vel=_slow_ball(ball.vel, config)).moved(config.dt)
+def _steered(body: Body, intent: Intent, config: Config) -> Body:
+    """A player with this step's velocity, not yet moved."""
+    return dataclasses.replace(body, vel=_steer_player(body.vel, intent, config))
 
 
 def step(
@@ -66,10 +61,15 @@ def step(
     Reads nothing but its inputs, so the same inputs always give the same result. The
     given state is never changed; a new one is returned.
 
-    Order within one update (docs/SPEC.md, P2): players' velocities move toward their
-    wishes, the ball slows down, every body moves by its new velocity × dt, then all
-    contacts are gathered and resolved (pushed apart and bounced), which also keeps
-    players inside the area.
+    Order within one update (docs/SPEC.md, P2):
+
+    1. Players' velocities move toward their wishes.
+    2. The ball slows down.
+    3. Players move by their new velocity × dt.
+    4. The ball travels its whole path, bouncing off the first post or player it
+       touches (`sweep_ball`), so a fast ball cannot pass through anything.
+    5. All remaining contacts are gathered, then resolved (pushed apart and bounced),
+       which also keeps players inside the area.
 
     Args:
         state: The world now.
@@ -80,12 +80,19 @@ def step(
     Returns:
         The world one update later, and the events that happened during it.
     """
+    attacker = _steered(state.attacker, intents.attacker, config)
+    defender = _steered(state.defender, intents.defender, config)
+    ball = dataclasses.replace(state.ball, vel=_slow_ball(state.ball.vel, config))
+
+    things = obstacles(attacker, defender, post_positions(config), config)
+    swept = sweep_ball(ball, things, config.dt)
+
     moved = dataclasses.replace(
         state,
         tick=state.tick + 1,
-        ball=_roll_ball(state.ball, config),
-        attacker=_drive_player(state.attacker, intents.attacker, config),
-        defender=_drive_player(state.defender, intents.defender, config),
+        ball=swept.ball,
+        attacker=attacker.moved(config.dt),
+        defender=defender.moved(config.dt),
     )
     new_state = resolve_contacts(moved, find_contacts(moved, config), config)
     return new_state, ()
