@@ -1,12 +1,14 @@
 """Real-time window: the fixed timestep, drawing and the physics so far, working together.
 
-The ball is rolled from the left side along the defender's line, slows down on the
-grass, bounces off the players, and starts over 1 s after it stops or leaves the area. The
-defender runs right, then left, switching every 2 s, and shoves the attacker, who stands
-in its path.
+The ball is launched three ways in turn, 1 s after the previous ball stops or leaves
+the area: rolled along the defender's line (it bounces off the players), shot into the
+goal ("GOAL" appears), and shot hard at the left post (it bounces off instead of passing
+through). The defender runs right, then left, switching every 2 s, and shoves the
+attacker, who stands in its path.
 
 Press F3 for the debug overlay: tick, steps this frame, alpha, fps, game time against
-real time, the state hash and current contacts. Esc or closing the window quits.
+real time, the state hash, current contacts and the last goal. Esc or closing the window
+quits.
 
 Run:
     python -m app.play          normal speed
@@ -26,6 +28,7 @@ from app.timestep import Advance, advance
 from app.view import View
 from sim.collide import find_contacts
 from sim.config import Config
+from sim.events import Goal
 from sim.state import Body, Intent, Intents, State, state_hash
 from sim.step import step
 from sim.vec2 import Vec2
@@ -35,24 +38,43 @@ FRAME_CAP = 240
 """Most frames drawn per second, so the window does not keep a CPU core busy."""
 SLOW_FRAME_DELAY = 0.05
 """Extra seconds added to every frame with --slow."""
-BALL_START_SPEED = 15.0
-"""Speed the demo ball is rolled at, in metres per second. It rolls about 49 m."""
-BALL_START_X = -25.0
-"""Where the demo ball starts, in metres. Inside the area, so a restart is visibly a
-jump and never looks like a bounce off the edge."""
+
+
+def _aimed(start: Vec2, target: Vec2, speed: float) -> tuple[Vec2, Vec2]:
+    """A launch from `start` straight at `target` at `speed` metres per second."""
+    return start, (target - start).normalized() * speed
+
+
+LAUNCHES: tuple[tuple[Vec2, Vec2], ...] = (
+    (Vec2(-25, 10), Vec2(15, 0)),  # rolled along the defender's line
+    _aimed(Vec2(-20, 25), Vec2(-1, 0), 20.0),  # shot into the goal
+    _aimed(Vec2(-10, 12), Vec2(-3.66, 0), 35.0),  # hard shot at the left post
+)
+"""Demo ball launches, used in turn: (start position, velocity). Every start is inside
+the area, so a restart is visibly a jump and never looks like a bounce off the edge."""
+GOAL_BANNER_TICKS = 60
+"""How long "GOAL" stays on screen after a goal, in updates (1 s)."""
+GOAL_GOLD = (255, 200, 40)
+GOAL_BANNER_Y = 28.0
+"""Height up the pitch, in metres, where the banner is centred: clear of every line."""
 RESTART_DELAY_TICKS = 60
 """Updates to wait (1 s) after the ball stops or leaves before a new one appears."""
 TURN_EVERY_TICKS = 120
 """The demo defender switches direction every this many updates (2 s)."""
 
 
+def launch_ball(index: int, config: Config) -> Body:
+    """The ball for launch number `index`, cycling through `LAUNCHES`."""
+    pos, vel = LAUNCHES[index % len(LAUNCHES)]
+    return Body(pos=pos, vel=vel, radius=config.ball_radius)
+
+
 def start_state(config: Config) -> State:
-    """The demo's starting state: ball on the left rolling right along y = 10,
-    the defender in its path, and the attacker standing further along the same line."""
-    ball_vel = Vec2(BALL_START_SPEED, 0)
+    """The demo's starting state: the first launch, the defender at (0, 10) and the
+    attacker standing further along the same line."""
     return State(
         tick=0,
-        ball=Body(pos=Vec2(BALL_START_X, 10), vel=ball_vel, radius=config.ball_radius),
+        ball=launch_ball(0, config),
         attacker=Body(pos=Vec2(12, 10), vel=Vec2(0, 0), radius=config.player_radius),
         defender=Body(pos=Vec2(0, 10), vel=Vec2(0, 0), radius=config.player_radius),
     )
@@ -75,7 +97,13 @@ def demo_intents(tick: int) -> Intents:
 
 
 def overlay_lines(
-    curr: State, frame: Advance, fps: float, total_steps: int, real_time: float, config: Config
+    curr: State,
+    frame: Advance,
+    fps: float,
+    total_steps: int,
+    real_time: float,
+    config: Config,
+    last_goal: Goal | None,
 ) -> list[str]:
     """The F3 overlay text, one item per line."""
     return [
@@ -84,6 +112,7 @@ def overlay_lines(
         f"game time {total_steps * config.dt:7.2f} s   real time {real_time:7.2f} s",
         f"state hash {state_hash(curr)}",
         "contacts " + contacts_text(curr, config),
+        "last goal " + (f"at tick {last_goal.tick}" if last_goal else "none"),
     ]
 
 
@@ -95,12 +124,24 @@ def contacts_text(state: State, config: Config) -> str:
     return ", ".join(f"{c.a}-{c.b} {c.depth:.2f} m" for c in contacts)
 
 
+def draw_goal_banner(screen: pygame.Surface, view: View, font: pygame.font.Font) -> None:
+    """Write "GOAL" in gold on a dark, see-through box in the upper middle of the pitch."""
+    text = font.render("GOAL", True, GOAL_GOLD)
+    centre = view.world_to_screen(Vec2(0, GOAL_BANNER_Y))
+    box = text.get_rect(center=(round(centre[0]), round(centre[1]))).inflate(48, 16)
+    backing = pygame.Surface(box.size, pygame.SRCALPHA)
+    pygame.draw.rect(backing, (0, 0, 0, 170), backing.get_rect(), border_radius=12)
+    screen.blit(backing, box)
+    screen.blit(text, text.get_rect(center=box.center))
+
+
 def run(slow: bool) -> None:
     """Open the window and run the fixed-timestep loop until the window is closed."""
     pygame.init()
     screen = pygame.display.set_mode(WINDOW_SIZE)
     pygame.display.set_caption("Defender Lab" + (" (slow)" if slow else ""))
     font = pygame.font.SysFont("consolas", 18)
+    banner_font = pygame.font.SysFont("arial", 64, bold=True)
     frame_limiter = pygame.time.Clock()
 
     config = Config()
@@ -108,6 +149,9 @@ def run(slow: bool) -> None:
     rng = np.random.default_rng(0)
 
     prev = curr = start_state(config)
+    launches = 1
+    last_goal: Goal | None = None
+    banner_until = 0
     ticks_since_done = 0
     accumulator = 0.0
     total_steps = 0
@@ -131,20 +175,27 @@ def run(slow: bool) -> None:
 
         for _ in range(frame.steps):
             prev = curr
-            curr, _events = step(curr, demo_intents(curr.tick), rng, config)
+            curr, events = step(curr, demo_intents(curr.tick), rng, config)
             total_steps += 1
+            for event in events:
+                if isinstance(event, Goal):
+                    last_goal = event
+                    banner_until = total_steps + GOAL_BANNER_TICKS
             ticks_since_done = ticks_since_done + 1 if ball_is_done(curr, config) else 0
             if ticks_since_done >= RESTART_DELAY_TICKS:
                 # Restart only the ball, without sliding it back across the screen.
-                ball = start_state(config).ball
+                ball = launch_ball(launches, config)
+                launches += 1
                 prev = curr = dataclasses.replace(curr, ball=ball)
                 ticks_since_done = 0
 
         lines = None
         if show_overlay:
             fps = frame_limiter.get_fps()
-            lines = overlay_lines(curr, frame, fps, total_steps, now - started, config)
+            lines = overlay_lines(curr, frame, fps, total_steps, now - started, config, last_goal)
         draw_frame(screen, view, config, interpolate(prev, curr, frame.alpha), font, lines)
+        if total_steps < banner_until:
+            draw_goal_banner(screen, view, banner_font)
         pygame.display.flip()
 
         if slow:

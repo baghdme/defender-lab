@@ -54,8 +54,8 @@ def test_step_moves_bodies_by_velocity_times_dt_and_advances_tick() -> None:
         assert after.pos == before.pos + after.vel * dt
 
 
-def test_step_returns_no_events_in_p1() -> None:
-    """Nothing can happen in P1, so the events are an empty tuple."""
+def test_step_returns_no_events_when_nothing_happens() -> None:
+    """No goal in this step, so the events are an empty tuple."""
     _, events = step(make_state(), make_intents(), rng(), CONFIG)
     assert events == ()
 

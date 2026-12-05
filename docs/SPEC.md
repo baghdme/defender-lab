@@ -234,10 +234,10 @@ All values are starting points, tuned by feel once the game is playable (P4).
 - [x] A 40 m/s ball aimed at a post or a player always bounces (no tunnelling).
 - [x] A test checks that players move too little per step to pass through anything.
 - [x] Players never leave the area; the ball can.
-- [ ] A ball crossing the line between the posts gives exactly one `Goal` event; a ball
+- [x] A ball crossing the line between the posts gives exactly one `Goal` event; a ball
   crossing wide, or coming in from behind the goal, gives none.
-- [ ] The same state, intents and seed still give an equal new state and hash.
-- [ ] By eye: in the demo the ball rolls to a stop, bounces off players and posts, and
+- [x] The same state, intents and seed still give an equal new state and hash.
+- [x] By eye: in the demo the ball rolls to a stop, bounces off players and posts, and
   resets after a goal or when it leaves the area.
 
 ### Not in P2
