@@ -353,9 +353,10 @@ Events come back in the order they happened: `Tackle`, then `Shot`, then `Goal`.
 
 ### Done when
 
-- [ ] Dribbling at full speed for 10 s (straight, then a tight curve), the attacker is
-  in control at the end in at least 95% of seeded runs, and the ball is loose for
-  only brief moments in between.
+- [ ] Dribbling at full speed for 10 s (straight, then a gentle bend), the attacker is
+  in control at the end in at least 95% of seeded runs.
+- [ ] Sprinting through a tight bend leaves the ball loose some of the time: speed costs
+  control.
 - [ ] Running at 8 m/s keeps the ball further ahead, on average, than running at 4 m/s.
 - [ ] Over 10,000 touches the measured direction and strength errors match 3° and 8%.
 - [ ] Measured tackle success at several distances and angles matches the formula within

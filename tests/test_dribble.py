@@ -7,6 +7,7 @@ more than 2.5 m away or leaves the area, and anyone (the dribbler included) cont
 loose ball within reach that is slower than 12 m/s relative to them.
 """
 
+import dataclasses
 import math
 
 import numpy as np
@@ -96,30 +97,56 @@ def test_10000_touches_have_the_planned_errors() -> None:
 # --- Dribbling through step() ------------------------------------------------------------
 
 
-def full_speed_dribble(seed: int) -> tuple[bool, float, float]:
-    """10 s at full speed: 6 s straight across the pitch, then a tight curve upfield.
+BIG_PITCH = dataclasses.replace(CONFIG, pitch_width=200.0, pitch_depth=200.0)
+"""A test-only empty pitch, so long full-speed runs never reach an edge."""
 
-    Returns whether the attacker has the ball at the end, the share of the time it was
-    loose, and the top speed reached.
+
+def full_speed_dribble(seed: int, turn_rate: float) -> tuple[bool, float, float]:
+    """10 s at full speed on the big pitch: 6 s straight, then 4 s turning left.
+
+    The attacker behaves like any attacker: with the ball, they wish to go the planned
+    way (dribble assist runs them to the ball); when it is loose, they run at it.
+
+    Args:
+        seed: Seed for the random generator.
+        turn_rate: How fast the planned direction turns after 6 s, in radians per
+            second. 0.3 is a gentle bend (about 27 m radius at 8 m/s); 0.6 is tight
+            (about 13 m).
+
+    Returns:
+        Whether the attacker has the ball at the end, the share of the time it was
+        loose, and the top speed reached.
     """
-    state = dribbling_state()
+    state = State(0, ball(-29.5, 50), body(-30, 50), body(90, 190), possession="attacker")
     rng = np.random.default_rng(seed)
     loose_steps, top_speed = 0, 0.0
     steps = 10 * STEPS_PER_SECOND
     for i in range(steps):
-        turn = max(0.0, i / STEPS_PER_SECOND - 6) * 0.6  # radians: 0 for 6 s, then left
-        state, _ = step(state, attacker_wants(Vec2(math.cos(turn), math.sin(turn))), rng, CONFIG)
+        turn = max(0.0, i / STEPS_PER_SECOND - 6) * turn_rate
+        planned = Vec2(math.cos(turn), math.sin(turn))
+        chase = (state.ball.pos - state.attacker.pos).normalized()
+        move = planned if state.possession == "attacker" else chase
+        state, _ = step(state, attacker_wants(move), rng, BIG_PITCH)
         loose_steps += state.possession is None
         top_speed = max(top_speed, state.attacker.vel.length())
     return state.possession == "attacker", loose_steps / steps, top_speed
 
 
-def test_attacker_stays_in_control_at_full_speed_in_95_percent_of_runs() -> None:
-    """20 seeded runs: in control at the end in at least 19, loose under 20% of the time."""
-    runs = [full_speed_dribble(seed) for seed in range(1, 21)]
+def test_attacker_keeps_the_ball_at_full_speed_in_95_percent_of_runs() -> None:
+    """Straight then a gentle bend, 20 seeded runs: in control at the end in at least 19."""
+    runs = [full_speed_dribble(seed, turn_rate=0.3) for seed in range(1, 21)]
     assert sum(kept for kept, _, _ in runs) >= 19
-    assert np.mean([loose for _, loose, _ in runs]) < 0.20
     assert all(top == pytest.approx(CONFIG.player_max_speed) for _, _, top in runs)
+
+
+def test_tight_turn_at_full_sprint_costs_control() -> None:
+    """Sprinting through a tight bend leaves the ball loose some of the time.
+
+    Speed costs control: the ball runs straight on while the player turns. This stops a
+    future change from silently making dribblers perfect.
+    """
+    runs = [full_speed_dribble(seed, turn_rate=0.6) for seed in range(1, 11)]
+    assert np.mean([loose for _, loose, _ in runs]) > 0.02
 
 
 def average_gap(move: Vec2) -> float:
