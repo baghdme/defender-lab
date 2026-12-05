@@ -17,6 +17,18 @@ that replaces it, so the reasoning stays on record.
 | 2026-12-05 | **Style = reward, skill = body limits** (reaction delay, speed, tackle accuracy) | A weak defender should try hard and fail like a human. Lowering rewards makes it look broken, not weak. |
 | 2026-12-05 | Optional later **C++ port** running the trained model through ONNX | Matches the industry pattern of a C++ engine with Python training. |
 
+## Engine design
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-05 | Vectors are a small frozen **`Vec2` class**, not tuples or numpy arrays | Tuples have no vector maths (`+` joins them), so every formula is written twice per axis. numpy is slower than plain floats for two numbers and can be changed in place by accident. `Vec2` reads like the maths and cannot be changed. numpy is used only at the RL boundary. |
+| 2026-12-05 | **Frozen state**: `step()` returns a new `State` and never changes the old one | Interpolation, replays and before/after tests need the previous state to stay as it was. With mutable state, `prev = state` is the same object, so those break without any error. Frozen objects make that bug impossible. |
+| 2026-12-05 | **State holds what changes during play; `Config` holds what stays fixed** | The state is copied every update, saved in replays and hashed, so it stays small. Tuning lives in one place. |
+| 2026-12-05 | **`Intent` is a wish** (direction and share of max speed, length 0 to 1); the body turns it into velocity | Every controller sends the same `Intent`, so `step()` never knows who is playing. Different bodies answer the same wish differently, which is how skill is modelled as body limits. Capping the length at 1 stops diagonal input from being faster. |
+| 2026-12-05 | **Events are returned** from `step()`; empty in P1, first event type (GOAL) in P2 | The game, RL training, tests and replays each react to the same event differently. The return shape is fixed now so callers never change. |
+| 2026-12-05 | **Player attributes** (acceleration, accuracy and so on) are added to the config only in the phase that uses them | An attribute nothing reads cannot be tested. |
+| 2026-12-05 | **Stamina** is a candidate for a later phase; current stamina would live in the state, its rules in the config | It changes during play. It may also stop the RL agent from over-moving, a known problem with agents that have unlimited stamina. |
+
 ## Tooling and workflow
 
 | Date | Decision | Why |
