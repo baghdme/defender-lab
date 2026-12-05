@@ -30,6 +30,17 @@ that replaces it, so the reasoning stays on record.
 | 2026-12-05 | **Player attributes** (acceleration, accuracy and so on) are added to the config only in the phase that uses them | An attribute nothing reads cannot be tested. |
 | 2026-12-05 | **Stamina** is a candidate for a later phase; current stamina would live in the state, its rules in the config | It changes during play. It may also stop the RL agent from over-moving, a known problem with agents that have unlimited stamina. |
 
+## Physics
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-05 | Players **accelerate toward the wish**, with **separate acceleration (7 m/s²) and braking (12 m/s²)** | A 1v1 is a contest of turning: the time a defender needs to stop and turn is the gap an attacker uses. One shared rate makes either starts too explosive or stops too slow (4.6 m of sliding at 7 m/s²). Real players brake harder than they accelerate. |
+| 2026-12-05 | The ball slows by **rolling friction and air drag together** | Friction alone barely slows a hard shot; drag alone never stops a slow ball. Together, soft touches roll a few metres and stop, and hard shots lose pace. Fixed before RL training, because a trained defender learns this physics. |
+| 2026-12-05 | **Edges are real lines**: players are stopped at them, the ball may leave | Walls would teach the RL defender tricks, such as letting the ball bounce back, that only work with walls. |
+| 2026-12-05 | **Only the ball is swept** (its whole path is checked each step); players use the simple overlap check | Something can pass through an object unseen only if it moves further in one step than the object's width. A 35 m/s ball moves 0.58 m past a 0.34 m post zone; a player moves at most 0.13 m against at least 0.92 m. A test enforces the player side. Sweeping is exact at any speed and cheaper than sub-steps, which matters for training. |
+| 2026-12-05 | **A goal is the ball's path crossing the line**, whole ball over, between the posts; first event `Goal(tick)` | Fires exactly once with no extra memory, and a ball entering from behind the goal never counts. |
+| 2026-12-05 | **Net physics later** | After a goal the play ends, so what the ball does in the net does not affect the game yet. |
+
 ## Tooling and workflow
 
 | Date | Decision | Why |

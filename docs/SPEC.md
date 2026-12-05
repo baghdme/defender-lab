@@ -146,3 +146,103 @@ states have the same hash only if every field matches.
 - Acceleration, collisions, goal detection and the first event type (P2).
 - Player attributes beyond max speed (added in the phase that uses each one).
 - Stamina (a candidate for a later phase; it would live in the state).
+
+## P2 Physics
+
+**Goal:** bodies move like bodies. Players speed up and brake, the ball rolls to a stop,
+things bump into each other, a fast ball never passes through anything, and a goal is
+detected and reported as the first event.
+
+### Config added in this phase
+
+| Setting | Value | Meaning |
+|---|---|---|
+| Player acceleration | 7 m/s² | Most speed a player gains per second |
+| Player braking | 12 m/s² | Most speed a player loses per second when slowing, stopping or turning back |
+| Ball rolling friction | 1 m/s² | Speed the grass takes off every second, at any speed |
+| Ball air drag | 0.015 per m | Speed the air takes off per second is `drag × speed²` (about 9 m/s² at 25 m/s, 0.4 m/s² at 5 m/s) |
+| Bounciness, player ↔ player | 0 | 0 = no bounce, 1 = perfect bounce |
+| Bounciness, player ↔ post | 0 | |
+| Bounciness, ball off a player | 0.5 | |
+| Bounciness, ball off a post | 0.7 | |
+| Post radius | 0.06 m | Moves from the drawing code to the config, because the physics now needs it |
+
+All values are starting points, tuned by feel once the game is playable (P4).
+
+### Events
+
+| Type | Fields | When |
+|---|---|---|
+| `Goal` | `tick` | The ball scores. `tick` is the new state's tick. |
+
+### `step()` in P2, in order
+
+1. **Players' velocities move toward the wish.** Target = `intent.move.clamped(1) × max
+   speed`. The velocity changes by at most `rate × dt` per step, in the direction of the
+   target. The rate is braking when the target's part along the current velocity is
+   smaller than the current speed (slowing, stopping or turning back), and acceleration
+   otherwise. The velocity never passes the target.
+2. **The ball slows down.** Its speed drops by `(friction + drag × speed²) × dt`, keeping
+   its direction. If that is more than the speed it has, the ball stops at exactly 0; it
+   never rolls backwards.
+3. **Players move** by `vel × dt`.
+4. **The ball moves along its whole path (swept).** Its straight path for the step is
+   tested against every post and both players (using motion relative to each player).
+   At the first touch, the ball is placed at the touching point, bounces, and travels
+   the rest of the step in its new direction. At most 4 bounces per step.
+5. **Remaining contacts are gathered, then resolved:** player ↔ player and player ↔ post.
+   Overlapping bodies are pushed apart along the line between their centres (two players
+   each move half the overlap; posts never move), then the part of their velocity that
+   still points into each other is removed.
+6. **Players are kept inside the area.** A player's whole body stays within x = −34 to
+   +34 m and y = 0 to 35 m; the part of the velocity pointing out is removed. The ball is
+   not kept in: it may leave, and nothing happens yet when it does.
+7. **Goal check.** Each straight piece of the ball's path this step is checked: if it
+   crosses `y = −ball radius` going into the goal, at a point between the posts' inner
+   edges (|x| < 3.66 − 0.06 m), the whole ball is over the line, and a `Goal` event is
+   returned.
+8. `tick` goes up by 1.
+
+### Bounce rules
+
+- **Ball off a player:** a player weighs about 170 times more than the ball, so the player
+  is not affected. Using the line from the player's centre to the ball's centre, the
+  ball's speed toward the player (relative to the player's own motion) is reversed and
+  scaled by the bounciness. A 10 m/s ball off a standing player comes back at 5 m/s; a
+  player running at 6 m/s into a still ball knocks it ahead at 9 m/s.
+- **Ball off a post:** the same, with a post that never moves.
+- **Player ↔ player, player ↔ post:** no bounce; they stop pushing into each other.
+
+### Rules added in this phase
+
+- Only the ball is swept. Players move at most `max speed × dt` = 0.13 m per step, far less
+  than the smallest thing they can hit (a post: 2 × (0.4 + 0.06) = 0.92 m across), so they
+  cannot pass through anything unseen. A test enforces this, so a change to speeds or
+  sizes that breaks it fails.
+- A goal is the ball's path crossing the line, never the ball overlapping the goal, so it
+  fires exactly once and a ball coming from behind the goal never counts.
+
+### Done when
+
+- [ ] From standing, a full wish reaches 8 m/s in about 1.14 s and never goes above it.
+- [ ] From 8 m/s, a zero wish stops the player in about 0.67 s, without going backwards.
+- [ ] A rolling ball with no contacts slows every step, stops at exactly 0 and never rolls
+  backwards.
+- [ ] A fast ball loses more speed per second than a slow one.
+- [ ] Two players never end a step overlapping.
+- [ ] A 10 m/s ball off a standing player comes back at 5 m/s.
+- [ ] A 40 m/s ball aimed at a post or a player always bounces (no tunnelling).
+- [ ] A test checks that players move too little per step to pass through anything.
+- [ ] Players never leave the area; the ball can.
+- [ ] A ball crossing the line between the posts gives exactly one `Goal` event; a ball
+  crossing wide, or coming in from behind the goal, gives none.
+- [ ] The same state, intents and seed still give an equal new state and hash.
+- [ ] By eye: in the demo the ball rolls to a stop, bounces off players and posts, and
+  resets after a goal or when it leaves the area.
+
+### Not in P2
+
+- Net physics: the goal's sides and back stopping the ball (later; until then a goal ends
+  the play).
+- Kicks and touches chosen by a player (in P2 the ball moves only by being bumped).
+- The OUT event, fouls and episode rules.
