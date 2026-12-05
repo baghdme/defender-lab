@@ -224,11 +224,11 @@ All values are starting points, tuned by feel once the game is playable (P4).
 
 ### Done when
 
-- [ ] From standing, a full wish reaches 8 m/s in about 1.14 s and never goes above it.
-- [ ] From 8 m/s, a zero wish stops the player in about 0.67 s, without going backwards.
-- [ ] A rolling ball with no contacts slows every step, stops at exactly 0 and never rolls
+- [x] From standing, a full wish reaches 8 m/s in about 1.14 s and never goes above it.
+- [x] From 8 m/s, a zero wish stops the player in about 0.67 s, without going backwards.
+- [x] A rolling ball with no contacts slows every step, stops at exactly 0 and never rolls
   backwards.
-- [ ] A fast ball loses more speed per second than a slow one.
+- [x] A fast ball loses more speed per second than a slow one.
 - [ ] Two players never end a step overlapping.
 - [ ] A 10 m/s ball off a standing player comes back at 5 m/s.
 - [ ] A 40 m/s ball aimed at a post or a player always bounces (no tunnelling).

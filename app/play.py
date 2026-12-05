@@ -1,8 +1,11 @@
-"""Real-time window for P1: the fixed timestep, interpolation and pitch drawing working.
+"""Real-time window: the fixed timestep, drawing and the physics so far, working together.
 
-The ball rolls across the playing area and starts over when it leaves. Both players
-stand still. Press F3 for the debug overlay: tick, steps this frame, alpha, fps, game
-time against real time, and the state hash. Esc or closing the window quits.
+The ball is rolled from the left touchline, slows down on the grass and starts over once
+it stops or leaves. The defender runs left, then right, switching every 2 s, to show
+acceleration and braking; the attacker stands still.
+
+Press F3 for the debug overlay: tick, steps this frame, alpha, fps, game time against
+real time, and the state hash. Esc or closing the window quits.
 
 Run:
     python -m app.play          normal speed
@@ -10,6 +13,7 @@ Run:
 """
 
 import argparse
+import dataclasses
 import time
 
 import numpy as np
@@ -29,22 +33,36 @@ FRAME_CAP = 240
 """Most frames drawn per second, so the window does not keep a CPU core busy."""
 SLOW_FRAME_DELAY = 0.05
 """Extra seconds added to every frame with --slow."""
+BALL_START_SPEED = 15.0
+"""Speed the demo ball is rolled at, in metres per second. It rolls about 49 m."""
+TURN_EVERY_TICKS = 120
+"""The demo defender switches direction every this many updates (2 s)."""
 
 
 def start_state(config: Config) -> State:
-    """The demo's starting state: ball at the left touchline rolling right at 8 m/s."""
+    """The demo's starting state: ball at the left touchline rolling right."""
     half_width = config.pitch_width / 2
+    ball_vel = Vec2(BALL_START_SPEED, 0)
     return State(
         tick=0,
-        ball=Body(pos=Vec2(-half_width, 17.5), vel=Vec2(8, 0), radius=config.ball_radius),
+        ball=Body(pos=Vec2(-half_width, 17.5), vel=ball_vel, radius=config.ball_radius),
         attacker=Body(pos=Vec2(0, 25), vel=Vec2(0, 0), radius=config.player_radius),
         defender=Body(pos=Vec2(0, 10), vel=Vec2(0, 0), radius=config.player_radius),
     )
 
 
-def ball_has_left(state: State, config: Config) -> bool:
-    """True once the ball is past the right touchline (demo restart, not a game rule)."""
-    return state.ball.pos.x > config.pitch_width / 2
+def ball_is_done(state: State, config: Config) -> bool:
+    """True once the ball has stopped or is past the right touchline.
+
+    Only the demo restarts on this; it is not a game rule.
+    """
+    return state.ball.vel.length() == 0 or state.ball.pos.x > config.pitch_width / 2
+
+
+def demo_intents(tick: int) -> Intents:
+    """The attacker stands still; the defender runs right, then left, every 2 s."""
+    direction = 1.0 if (tick // TURN_EVERY_TICKS) % 2 == 0 else -1.0
+    return Intents(attacker=Intent(), defender=Intent(move=Vec2(direction, 0)))
 
 
 def overlay_lines(
@@ -70,7 +88,6 @@ def run(slow: bool) -> None:
     config = Config()
     view = View.for_config(config, *WINDOW_SIZE)
     rng = np.random.default_rng(0)
-    stand_still = Intents(attacker=Intent(), defender=Intent())
 
     prev = curr = start_state(config)
     accumulator = 0.0
@@ -95,11 +112,12 @@ def run(slow: bool) -> None:
 
         for _ in range(frame.steps):
             prev = curr
-            curr, _events = step(curr, stand_still, rng, config)
+            curr, _events = step(curr, demo_intents(curr.tick), rng, config)
             total_steps += 1
-            if ball_has_left(curr, config):
-                # Restart without sliding the ball back across the screen.
-                prev = curr = start_state(config)
+            if ball_is_done(curr, config):
+                # Restart only the ball, without sliding it back across the screen.
+                ball = start_state(config).ball
+                prev = curr = dataclasses.replace(curr, ball=ball)
 
         lines = None
         if show_overlay:

@@ -1,6 +1,7 @@
 """Tests for `step()`, the only function that moves the world forward.
 
-These are the P1 "done when" checks from docs/SPEC.md that concern the simulation.
+These are the P1 "done when" checks from docs/SPEC.md that concern the simulation,
+updated where P2 replaced instant velocity with acceleration.
 """
 
 import numpy as np
@@ -35,19 +36,22 @@ def rng() -> np.random.Generator:
 
 
 def test_step_moves_bodies_by_velocity_times_dt_and_advances_tick() -> None:
-    """One step: ball moves by its velocity × dt, players by intent × max speed × dt."""
+    """One step: every body moves by its velocity after this step's change, × dt.
+
+    Since P2, velocities change gradually (acceleration, friction, drag); those changes
+    are tested in test_motion.py.
+    """
     state = make_state()
     new, _ = step(state, make_intents(), rng(), CONFIG)
 
     dt = CONFIG.dt
-    max_speed = CONFIG.player_max_speed
     assert new.tick == state.tick + 1
-    assert new.ball.pos == state.ball.pos + state.ball.vel * dt
-    assert new.ball.vel == state.ball.vel
-    assert new.attacker.vel == Vec2(0, -1) * max_speed
-    assert new.attacker.pos == state.attacker.pos + Vec2(0, -1) * max_speed * dt
-    assert new.defender.vel == Vec2(0.6, 0.8) * max_speed
-    assert new.defender.pos == state.defender.pos + Vec2(0.6, 0.8) * max_speed * dt
+    for before, after in [
+        (state.ball, new.ball),
+        (state.attacker, new.attacker),
+        (state.defender, new.defender),
+    ]:
+        assert after.pos == before.pos + after.vel * dt
 
 
 def test_step_returns_no_events_in_p1() -> None:
@@ -73,11 +77,16 @@ def test_step_is_deterministic() -> None:
 
 
 def test_diagonal_intent_never_exceeds_max_speed() -> None:
-    """Holding two directions at once, (1, 1), still gives exactly max speed."""
+    """Holding two directions at once, (1, 1), for 3 s tops out at exactly max speed."""
     intents = Intents(attacker=Intent(move=Vec2(1, 1)), defender=Intent(move=Vec2(-1, -1)))
-    new, _ = step(make_state(), intents, rng(), CONFIG)
-    assert new.attacker.vel.length() == pytest.approx(CONFIG.player_max_speed)
-    assert new.defender.vel.length() == pytest.approx(CONFIG.player_max_speed)
+    state = make_state()
+    generator = rng()
+    for _ in range(180):
+        state, _ = step(state, intents, generator, CONFIG)
+        assert state.attacker.vel.length() <= CONFIG.player_max_speed + 1e-9
+        assert state.defender.vel.length() <= CONFIG.player_max_speed + 1e-9
+    assert state.attacker.vel.length() == pytest.approx(CONFIG.player_max_speed)
+    assert state.defender.vel.length() == pytest.approx(CONFIG.player_max_speed)
 
 
 def test_hash_changes_when_any_value_changes() -> None:
