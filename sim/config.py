@@ -29,6 +29,11 @@ class Config:
             speed, in metres per second squared.
         ball_drag: Air drag on the ball, per metre. The air takes `ball_drag × speed²`
             off the ball's speed every second, so it matters most for fast balls.
+        bounce_player_player: Bounciness when two players collide. 0 means no bounce at
+            all, 1 means a perfect bounce. Players lean on each other, so 0.
+        bounce_player_post: Bounciness when a player runs into a post.
+        bounce_ball_player: Bounciness of the ball off a player.
+        bounce_ball_post: Bounciness of the ball off a post.
     """
 
     pitch_width: float = 68.0
@@ -43,3 +48,7 @@ class Config:
     post_radius: float = 0.06
     ball_friction: float = 1.0
     ball_drag: float = 0.015
+    bounce_player_player: float = 0.0
+    bounce_player_post: float = 0.0
+    bounce_ball_player: float = 0.5
+    bounce_ball_post: float = 0.7
