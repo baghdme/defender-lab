@@ -328,8 +328,10 @@ The random generator is used here for the first time. It is only ever read insid
 8. **Remaining contacts are gathered, then resolved**, as in P2, skipping the ball and
    the player in possession.
 9. **Possession.**
-   - Nobody has it: each player with the ball within reach and moving slower than
-     12 m/s relative to them can control it. The closer one gets it; an exact tie is
+   - Nobody has it: each player with the ball within reach, moving slower than
+     12 m/s relative to them and not moving away from them, can control it. (So a
+     rebound off a player is never controlled, while a dribbler catching up with a heavy
+     touch is.) The closer one gets it; an exact tie is
      settled by one even random number. A defender who gains it stops the ball at their
      feet (the ball takes the defender's velocity).
    - Someone has it: they lose it if the ball is more than 2.5 m away or has left the
