@@ -23,6 +23,8 @@ class Config:
             because real players brake harder than they speed up.
         player_radius: Radius of a player's collision circle, in metres.
         ball_radius: Radius of the ball, in metres.
+        post_radius: Radius of each goal post, in metres. The posts stand on the goal line
+            at x = ±goal_width / 2.
         ball_friction: Speed the grass takes off a rolling ball every second, at any
             speed, in metres per second squared.
         ball_drag: Air drag on the ball, per metre. The air takes `ball_drag × speed²`
@@ -38,5 +40,6 @@ class Config:
     player_braking: float = 12.0
     player_radius: float = 0.4
     ball_radius: float = 0.11
+    post_radius: float = 0.06
     ball_friction: float = 1.0
     ball_drag: float = 0.015
