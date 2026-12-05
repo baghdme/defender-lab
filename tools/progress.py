@@ -36,6 +36,7 @@ DONE: frozenset[str] = frozenset(
         "T3.1",
         "T3.2",
         "T3.3",
+        "T4.1",
     }
 )
 
