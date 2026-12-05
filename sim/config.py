@@ -55,8 +55,8 @@ class Config:
             running direction.
         tackle_side: Chance factor between 45° and 135°.
         tackle_behind: Chance factor beyond 135° (tackling from behind).
-        poke_speed: Speed of the ball after a won tackle, toward the defender, in metres
-            per second.
+        poke_speed: Speed of the ball after a won tackle, toward the defender and
+            relative to them, in metres per second.
         recovery_time: How long the defender is off balance after a missed tackle, in
             seconds.
         recovery_speed_factor: Share of max speed while recovering.

@@ -51,7 +51,8 @@ def attempt_tackle(
 
     Beyond reach it is a miss and no random number is drawn. Otherwise one even random
     number from 0 to 1 is drawn; below the chance is a success, and the ball is poked
-    from where it is straight toward the defender at the poke speed.
+    from where it is straight toward the defender at the poke speed relative to the
+    defender, so a defender running in still meets it slowly enough to collect it.
 
     Args:
         ball: The ball now.
@@ -64,5 +65,5 @@ def attempt_tackle(
         return False, ball
     if rng.random() >= tackle_chance(ball, attacker, defender, config):
         return False, ball
-    poke = (defender.pos - ball.pos).normalized() * config.poke_speed
+    poke = defender.vel + (defender.pos - ball.pos).normalized() * config.poke_speed
     return True, Body(pos=ball.pos, vel=poke, radius=ball.radius)

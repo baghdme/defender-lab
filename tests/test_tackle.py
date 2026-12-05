@@ -95,6 +95,15 @@ def test_success_pokes_the_ball_toward_the_defender_at_6_m_s() -> None:
     assert ball.vel.y == pytest.approx(0)
 
 
+def test_poke_is_6_m_s_relative_to_a_running_defender() -> None:
+    """A defender charging in at 8 m/s still meets the ball at 6 m/s, so can collect it."""
+    defender = Body(pos=Vec2(0.9, 10), vel=Vec2(-8, 0), radius=R)
+    won, ball = attempt_tackle(BALL, ATTACKER, defender, FixedRng(0.0), CONFIG)  # type: ignore[arg-type]
+    assert won
+    assert (ball.vel - defender.vel).length() == pytest.approx(CONFIG.poke_speed)
+    assert (ball.vel - defender.vel).length() < CONFIG.control_speed_limit
+
+
 def test_beyond_reach_is_a_miss_without_a_roll() -> None:
     """Out of reach the ball is untouched and no random number is used."""
 
