@@ -4,8 +4,8 @@ Every body and post is a circle. Two circles overlap when the distance between t
 centres is less than their radii added together; exactly touching does not count.
 
 Detection (`find_contacts`) gathers every contact first; response (`resolve_contacts`)
-then handles them one by one in the same fixed order. Checking the ball's whole path
-within a step, so a fast ball cannot pass through anything, is T2.4.
+then handles them one by one in the same fixed order. The ball's whole-path check,
+so a fast ball cannot pass through anything, is in `sim/sweep.py`.
 """
 
 import dataclasses
@@ -147,7 +147,7 @@ PLAYERS = ("attacker", "defender")
 
 
 def _kind(name: str) -> str:
-    """ "ball", "player", or "fixed" (a post or an edge, which never moves)."""
+    """Return "ball", "player", or "fixed" (a post or an edge, which never moves)."""
     if name == BALL:
         return "ball"
     if name in PLAYERS:
