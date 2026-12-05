@@ -46,6 +46,20 @@ class Config:
             of their centre, in metres.
         control_speed_limit: A loose ball moving faster than this relative to a player,
             in metres per second, cannot be controlled by them; it just bounces off.
+        tackle_reach: Ball further than this from the defender's centre, in metres:
+            the tackle always misses.
+        tackle_sure_distance: Ball this close or closer, in metres: distance does not
+            lower the tackle chance.
+        tackle_best_chance: Tackle chance from the front at the sure distance.
+        tackle_front: Chance factor when the defender is within 45° of the attacker's
+            running direction.
+        tackle_side: Chance factor between 45° and 135°.
+        tackle_behind: Chance factor beyond 135° (tackling from behind).
+        poke_speed: Speed of the ball after a won tackle, toward the defender, in metres
+            per second.
+        recovery_time: How long the defender is off balance after a missed tackle, in
+            seconds.
+        recovery_speed_factor: Share of max speed while recovering.
     """
 
     pitch_width: float = 68.0
@@ -70,3 +84,12 @@ class Config:
     touch_strength_error: float = 0.08
     keep_range: float = 2.5
     control_speed_limit: float = 12.0
+    tackle_reach: float = 1.2
+    tackle_sure_distance: float = 0.5
+    tackle_best_chance: float = 0.85
+    tackle_front: float = 1.0
+    tackle_side: float = 0.6
+    tackle_behind: float = 0.3
+    poke_speed: float = 6.0
+    recovery_time: float = 0.6
+    recovery_speed_factor: float = 0.3
