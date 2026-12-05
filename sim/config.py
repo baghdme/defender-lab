@@ -44,6 +44,8 @@ class Config:
             touch, as a share of the planned speed.
         keep_range: A player keeps possession while the ball stays within this distance
             of their centre, in metres.
+        control_speed_limit: A loose ball moving faster than this relative to a player,
+            in metres per second, cannot be controlled by them; it just bounces off.
     """
 
     pitch_width: float = 68.0
@@ -63,7 +65,8 @@ class Config:
     bounce_ball_player: float = 0.5
     bounce_ball_post: float = 0.7
     reach: float = 0.7
-    touch_speed_factor: float = 1.3
+    touch_speed_factor: float = 1.15
     touch_direction_error: float = 3.0
     touch_strength_error: float = 0.08
     keep_range: float = 2.5
+    control_speed_limit: float = 12.0

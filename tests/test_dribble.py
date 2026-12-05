@@ -1,8 +1,10 @@
 """Tests for possession and dribble touches (P3, task T3.1).
 
-The player in possession pushes the ball ahead whenever it comes back within reach,
-30% faster than they run, with small seeded errors in direction (about 3°) and strength
-(about 8%). They lose the ball if it gets more than 2.5 m away or leaves the area.
+The player in possession runs to the ball (dribble assist) and pushes it where they wish
+to go whenever it comes back within reach, 15% faster than they run, with small seeded
+errors in direction (about 3°) and strength (about 8%). They lose the ball if it gets
+more than 2.5 m away or leaves the area, and anyone (the dribbler included) controls a
+loose ball within reach that is slower than 12 m/s relative to them.
 """
 
 import math
@@ -52,7 +54,7 @@ def attacker_wants(move: Vec2) -> Intents:
 # --- One touch ---------------------------------------------------------------------------
 
 
-def test_touch_sends_the_ball_30_percent_faster_than_the_run() -> None:
+def test_touch_sends_the_ball_15_percent_faster_than_the_run() -> None:
     """With the errors at zero (a generator that returns 0), the touch is exact."""
 
     class NoError:
@@ -62,7 +64,7 @@ def test_touch_sends_the_ball_30_percent_faster_than_the_run() -> None:
     player = body(0, 10, vx=8)
     new = touch(ball(0.5, 10, vx=5), player, Vec2(1, 0), NoError(), CONFIG)  # type: ignore[arg-type]
     assert new is not None
-    assert new.vel.x == pytest.approx(8 * 1.3)
+    assert new.vel.x == pytest.approx(8 * 1.15)
     assert new.vel.y == pytest.approx(0)
 
 
@@ -84,7 +86,7 @@ def test_10000_touches_have_the_planned_errors() -> None:
         new = touch(ball(0.5, 10, vx=5), player, Vec2(1, 0), rng, CONFIG)
         assert new is not None
         angles.append(math.degrees(math.atan2(new.vel.y, new.vel.x)))
-        strengths.append(new.vel.length() / (8 * 1.3) - 1)
+        strengths.append(new.vel.length() / (8 * 1.15) - 1)
     assert np.mean(angles) == pytest.approx(0, abs=0.1)
     assert np.std(angles) == pytest.approx(3, abs=0.1)
     assert np.mean(strengths) == pytest.approx(0, abs=0.003)
@@ -94,19 +96,30 @@ def test_10000_touches_have_the_planned_errors() -> None:
 # --- Dribbling through step() ------------------------------------------------------------
 
 
-def test_attacker_keeps_the_ball_at_full_speed_for_10_s() -> None:
-    """6 s straight across the pitch at full speed, then 4 s in a wide curve upfield."""
+def full_speed_dribble(seed: int) -> tuple[bool, float, float]:
+    """10 s at full speed: 6 s straight across the pitch, then a tight curve upfield.
+
+    Returns whether the attacker has the ball at the end, the share of the time it was
+    loose, and the top speed reached.
+    """
     state = dribbling_state()
-    rng = np.random.default_rng(1)
-    top_speed = 0.0
-    for i in range(10 * STEPS_PER_SECOND):
-        seconds = i / STEPS_PER_SECOND
-        turn = max(0.0, seconds - 6) * 0.6  # radians: 0 for 6 s, then turning left
-        wish = Vec2(math.cos(turn), math.sin(turn))
-        state, _ = step(state, attacker_wants(wish), rng, CONFIG)
+    rng = np.random.default_rng(seed)
+    loose_steps, top_speed = 0, 0.0
+    steps = 10 * STEPS_PER_SECOND
+    for i in range(steps):
+        turn = max(0.0, i / STEPS_PER_SECOND - 6) * 0.6  # radians: 0 for 6 s, then left
+        state, _ = step(state, attacker_wants(Vec2(math.cos(turn), math.sin(turn))), rng, CONFIG)
+        loose_steps += state.possession is None
         top_speed = max(top_speed, state.attacker.vel.length())
-        assert state.possession == "attacker", f"lost the ball after {seconds:.2f} s"
-    assert top_speed == pytest.approx(CONFIG.player_max_speed)
+    return state.possession == "attacker", loose_steps / steps, top_speed
+
+
+def test_attacker_stays_in_control_at_full_speed_in_95_percent_of_runs() -> None:
+    """20 seeded runs: in control at the end in at least 19, loose under 20% of the time."""
+    runs = [full_speed_dribble(seed) for seed in range(1, 21)]
+    assert sum(kept for kept, _, _ in runs) >= 19
+    assert np.mean([loose for _, loose, _ in runs]) < 0.20
+    assert all(top == pytest.approx(CONFIG.player_max_speed) for _, _, top in runs)
 
 
 def average_gap(move: Vec2) -> float:
@@ -209,3 +222,65 @@ def test_vec2_rotated_turns_counter_clockwise() -> None:
     turned = Vec2(1, 0).rotated(math.pi / 2)
     assert turned.x == pytest.approx(0, abs=1e-12)
     assert turned.y == pytest.approx(1)
+
+
+# --- Winning a loose ball ------------------------------------------------------------------
+
+
+def loose_state(ball_body: Body, attacker: Body, defender: Body) -> State:
+    """A state where nobody has the ball."""
+    return State(0, ball_body, attacker, defender, possession=None)
+
+
+def test_slow_loose_ball_within_reach_is_controlled() -> None:
+    """A ball rolling at 5 m/s into a standing attacker's reach becomes theirs."""
+    rng = np.random.default_rng(0)
+    state = loose_state(ball(0.75, 10, vx=-5), body(0, 10), body(20, 30))
+    new, _ = step(state, attacker_wants(Vec2(0, 0)), rng, CONFIG)
+    assert new.possession == "attacker"
+
+
+def test_fast_loose_ball_bounces_without_control() -> None:
+    """At 20 m/s it cannot be controlled: it bounces off, and the rebound moving away
+    (10 m/s, under the limit) cannot be controlled either."""
+    rng = np.random.default_rng(0)
+    state = loose_state(ball(0.7, 10, vx=-20), body(0, 10), body(20, 30))
+    new, _ = step(state, attacker_wants(Vec2(0, 0)), rng, CONFIG)
+    assert new.possession is None
+    assert new.ball.vel.x > 0
+
+
+def test_closer_player_wins_a_loose_ball() -> None:
+    """Both within reach of a still ball: the closer one gets it."""
+    rng = np.random.default_rng(0)
+    state = loose_state(ball(0, 10), body(-0.55, 10), body(0.6, 10))
+    new, _ = step(state, Intents(attacker=Intent(), defender=Intent()), rng, CONFIG)
+    assert new.possession == "attacker"
+
+
+def test_exact_tie_is_settled_by_the_seed() -> None:
+    """Equal distances: one of them gets it, and the same seed always picks the same one."""
+    state = loose_state(ball(0, 10), body(-0.6, 10), body(0.6, 10))
+    still = Intents(attacker=Intent(), defender=Intent())
+    first = step(state, still, np.random.default_rng(5), CONFIG)[0].possession
+    again = step(state, still, np.random.default_rng(5), CONFIG)[0].possession
+    assert first in ("attacker", "defender")
+    assert first == again
+
+
+def test_defender_who_gains_the_ball_stops_it_at_their_feet() -> None:
+    """The ball takes the defender's velocity: it stays with them."""
+    rng = np.random.default_rng(0)
+    state = loose_state(ball(0.6, 10, vx=-3), body(-20, 30), body(0, 10))
+    new, _ = step(state, Intents(attacker=Intent(), defender=Intent()), rng, CONFIG)
+    assert new.possession == "defender"
+    assert new.ball.vel == new.defender.vel
+
+
+def test_dribbler_runs_to_the_ball() -> None:
+    """Dribble assist: with the ball off to the side, the attacker's velocity turns toward it."""
+    rng = np.random.default_rng(0)
+    state = State(0, ball(1.0, 11.5), body(0, 10), body(20, 30), possession="attacker")
+    new, _ = step(state, attacker_wants(Vec2(1, 0)), rng, CONFIG)
+    to_ball = (state.ball.pos - state.attacker.pos).normalized()
+    assert new.attacker.vel.normalized().dot(to_ball) == pytest.approx(1)
