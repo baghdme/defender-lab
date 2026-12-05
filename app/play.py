@@ -1,8 +1,9 @@
 """Real-time window: the fixed timestep, drawing and the physics so far, working together.
 
-The ball is rolled from the left touchline, slows down on the grass and starts over once
-it stops or leaves. The defender runs left, then right, switching every 2 s, to show
-acceleration and braking; the attacker stands still.
+The ball is rolled from the left touchline along the defender's line, slows down on the
+grass, bounces off the players, and starts over once it stops or leaves the area. The
+defender runs right, then left, switching every 2 s, and shoves the attacker, who stands
+in its path.
 
 Press F3 for the debug overlay: tick, steps this frame, alpha, fps, game time against
 real time, the state hash and current contacts. Esc or closing the window quits.
@@ -41,23 +42,26 @@ TURN_EVERY_TICKS = 120
 
 
 def start_state(config: Config) -> State:
-    """The demo's starting state: ball at the left touchline rolling right."""
+    """The demo's starting state: ball at the left touchline rolling right along y = 10,
+    the defender in its path, and the attacker standing further along the same line."""
     half_width = config.pitch_width / 2
     ball_vel = Vec2(BALL_START_SPEED, 0)
     return State(
         tick=0,
-        ball=Body(pos=Vec2(-half_width, 17.5), vel=ball_vel, radius=config.ball_radius),
-        attacker=Body(pos=Vec2(0, 25), vel=Vec2(0, 0), radius=config.player_radius),
+        ball=Body(pos=Vec2(-half_width, 10), vel=ball_vel, radius=config.ball_radius),
+        attacker=Body(pos=Vec2(12, 10), vel=Vec2(0, 0), radius=config.player_radius),
         defender=Body(pos=Vec2(0, 10), vel=Vec2(0, 0), radius=config.player_radius),
     )
 
 
 def ball_is_done(state: State, config: Config) -> bool:
-    """True once the ball has stopped or is past the right touchline.
+    """True once the ball has stopped or left the area on any side.
 
     Only the demo restarts on this; it is not a game rule.
     """
-    return state.ball.vel.length() == 0 or state.ball.pos.x > config.pitch_width / 2
+    x, y = state.ball.pos.x, state.ball.pos.y
+    outside = abs(x) > config.pitch_width / 2 or not 0 <= y <= config.pitch_depth
+    return state.ball.vel.length() == 0 or outside
 
 
 def demo_intents(tick: int) -> Intents:
