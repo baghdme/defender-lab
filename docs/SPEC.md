@@ -138,7 +138,8 @@ states have the same hash only if every field matches.
 - [x] A single 2 s frame is counted as 0.25 s.
 - [x] `world_to_screen` maps known points to known pixels, including the y flip.
 - [x] No module in `sim/` imports pygame.
-- [ ] By eye: a moving dot looks smooth when drawing is slowed on purpose.
+- [x] By eye: a moving dot looks smooth when drawing is slowed on purpose. (With
+  `--slow`, frames are visibly skipped but the ball crosses at the same speed.)
 
 ### Not in P1
 
