@@ -78,6 +78,23 @@ def test_letting_go_at_full_speed_stops_in_about_0_67_s_without_going_backwards(
     assert speeds[-1] == 0
 
 
+def test_stop_distance_is_within_half_a_step_of_the_formula() -> None:
+    """Braking from 8 m/s covers speed² / (2 × braking) = 2.67 m, less half a step's travel.
+
+    Each step moves by the new, already reduced velocity (semi-implicit Euler, see
+    DECISIONS.md), so the sim stops short of the smooth formula by `speed × dt / 2`
+    (about 7 cm). This pins that gap: a change to the movement rule fails here.
+    """
+    start = make_state(defender_vel=Vec2(8, 0))
+    states = run(start, STAND_STILL, steps=STEPS_PER_SECOND)
+    distance = states[-1].defender.pos.x - start.defender.pos.x
+
+    formula = 8**2 / (2 * CONFIG.player_braking)
+    half_step_travel = 8 * CONFIG.dt / 2
+    assert distance == pytest.approx(formula - half_step_travel)
+    assert formula - distance <= half_step_travel + 1e-9
+
+
 def test_half_wish_settles_at_half_max_speed() -> None:
     """A wish of length 0.5 aims at 4 m/s and stays there."""
     states = run(make_state(), defender_wants(Vec2(0, 0.5)), steps=2 * STEPS_PER_SECOND)
