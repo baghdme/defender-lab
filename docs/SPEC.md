@@ -391,3 +391,133 @@ To consider later:
   ball is won, so it does not affect play yet.
 
 Not planned yet: defender clearances, passing, fouls.
+
+## P4 Playable game
+
+**Goal:** a person can play. They defend with the keyboard against a scripted attacker
+that tries varied moves, the rules decide each attack, and a session of 20 attacks is
+scored.
+
+### Keyboard defender (`app/`)
+
+| Key | Does |
+|---|---|
+| Arrows or WASD | Move in 8 directions at full speed (diagonals capped as always) |
+| Shift (held) | Jockey: half speed, to stay balanced in front of the attacker |
+| Space | Tackle, once per press |
+| P | Pause and resume |
+| R | Restart the session |
+| F3 | Debug overlay |
+| Esc | Quit |
+
+- A key press belongs to a frame, and a frame runs 0 or more steps. A Space press is
+  given to exactly one step: the first one that runs after it. If a frame runs no
+  steps, the press waits for the next. Holding Space never tackles again; it must be
+  released and pressed.
+- Keys only build an `Intent`, like every other controller; nothing in `sim/` changes
+  for them.
+
+### Scripted attacker (`sim/attacker.py`)
+
+No pygame, so training (P6) can use it. It only sends an `Intent`; dribble assist and
+touches do the rest. It has its own seeded random generator, made at the start of each
+attack, so changing who defends never changes the attacker's dice rolls.
+
+At the start of each attack it picks, by dice roll:
+
+| Choice | Range |
+|---|---|
+| Move | straight, cut inside, go wide, stop and turn (equally likely) |
+| Side | left or right |
+| Trigger distance | 2.5 to 4 m from the defender |
+| Details | how sharp the cut and how wide the run, within fixed ranges |
+
+| Move | Behaviour |
+|---|---|
+| Straight | Dribbles at goal. |
+| Cut inside | Dribbles at goal on a line a little toward its side; when the defender comes within the trigger distance, cuts sharply toward the middle for about 1 s, then goes at goal. |
+| Go wide | Heads for a point out on its side; when the defender comes within the trigger distance, carries on round the outside, then turns in toward goal. |
+| Stop and turn | Dribbles at goal; when the defender comes within the trigger distance, stops, turns back for about 1 s, then goes at goal again. |
+
+**Shooting:** within 18 m of the middle of the goal, it shoots when the straight line to
+the goal is clear of the defender or the defender is within 1.5 m; within 10 m it always
+shoots. It aims at the corner further from the defender, at full power.
+
+### How an attack starts
+
+Seeded, inside these ranges, so every attack is a fair 1v1:
+
+| | Where |
+|---|---|
+| Attacker and ball | x from −20 to +20 m, 28 to 32 m from the goal line; ball at the feet, possession attacker |
+| Defender | goal-side: on the line from the attacker to the middle of the goal, 8 to 12 m from the attacker, then shifted up to 3 m sideways |
+| Both | standing still; `tick` starts at 0 |
+
+### How an attack ends (`sim/rules.py`)
+
+| What happens | Result |
+|---|---|
+| Goal | attacker wins |
+| Ball won: the defender gains possession | defender wins, at once |
+| Ball goes out off the attacker (including a shot going wide) | defender wins |
+| Ball goes out off the defender | nobody wins |
+| Time limit reached | defender wins |
+
+- **Out** is the ball's centre crossing a line of the area (not between the posts, which
+  is a goal).
+- **Last touch:** the state remembers who touched the ball last. A dribble touch, a
+  shot, a won tackle (the defender), gaining control, and any bounce off a player count.
+- **Time limit:** a config setting. 20 s for playing; training (P6) uses 12 s.
+- The rules are plain code over the state and events, so a person and the RL defender
+  are judged by exactly the same rules.
+
+### Physics change: run-off strip
+
+Players may go up to 2 m beyond each line of the area before they are stopped, so they
+must brake normally near the lines instead of stopping instantly at them (the edge
+"free brake" noted in P2). The ball is out the moment it crosses a line, as before.
+
+### Types changed or added
+
+| Type | Change |
+|---|---|
+| `State` | Adds `last_touch` ("attacker", "defender" or none). In the hash. |
+| `BallWon` | New event. `tick`. |
+| `Out` | New event. `tick` and `last_touch`. |
+| `Timeout` | New event. `tick`. |
+| `Outcome` | New. `winner` ("attacker", "defender" or none) and `reason` ("goal", "ball won", "out", "wide", "time"). |
+
+### Session (`app/`)
+
+1. **Ready, 1 s:** the new positions are shown and nothing moves.
+2. **Play** until the rules end the attack.
+3. **Result, 1.5 s:** a gold banner (GOAL, BALL WON, WIDE, OUT or TIME).
+4. Next attack. After 20, a summary: defended, conceded and neutral, and how each was
+   decided. Enter starts another 20.
+
+On screen during play: attack number out of 20, defended, conceded, neutral.
+
+`python -m app.play` is the game. The P2 and P3 scenes stay as `python -m app.play --demo`.
+
+### Done when
+
+- [ ] One Space press gives exactly one tackle, whether its frame runs 0, 1 or 3 steps;
+  holding Space does not tackle again.
+- [ ] Shift halves the defender's top speed.
+- [ ] Over 1,000 seeded attacks all four moves and both sides appear, and the same seed
+  gives the same attack.
+- [ ] Every start is inside the ranges, with the defender goal-side.
+- [ ] Each ending gives the right winner, and bounces off players count as last touches.
+- [ ] Players can go up to 2 m past a line and no further; the ball is out at the line.
+- [ ] The time limit comes from the config.
+- [ ] A session counts 20 attacks and the summary adds up.
+- [ ] By eye: the attacker's moves look varied.
+- [ ] By playing: a friend defends 20 attacks without help. The score is recorded.
+
+### Not in P4
+
+To consider later:
+
+- A gamepad (analog stick), alongside the keyboard.
+- Playing as the attacker against the RL defender.
+- Play on after the ball is won, until the defender clears it (needs a clearance action).

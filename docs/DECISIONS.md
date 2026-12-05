@@ -53,6 +53,18 @@ that replaces it, so the reasoning stays on record.
 | 2026-12-06 | **Dribble assist; touches 15% faster than the run** (replaces 30%); a dribbler wins back their own loose ball like any other | Measured while building T3.1: with 30% touches and a player who only runs where they wish, the attacker lost the ball in 20 of 20 seeded sprint curves. Touch errors drift the ball sideways and nobody steered back to it, and a heavy touch made it loose for good. With the body running to the ball, loose balls winnable again, and 15% touches, the attacker keeps the ball at a full sprint straight or round a gentle bend (40 of 40 seeded runs); round a tight bend at full sprint it often loses control (11 of 40 still had it at the end), which is accepted as realistic. (An earlier draft said 19 of 20; that counted runs where the ball stayed within 6 m, not runs that kept possession.) `move` now says where to take the ball, so every controller stays simple. |
 | 2026-12-06 | **Possession in the state**, gained within reach under 12 m/s relative, kept within 2.5 m, closer player wins | Touches, shots, tackles and later "ball won" all need to know whose ball it is. Hard shots still bounce off as blocks. Imperfect first touch may be added later. |
 
+## Playable game
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-06 | **Keyboard: arrows/WASD, Shift to jockey at half speed, Space to tackle once per press** | Defending is mostly jockeying; two speeds let a person stay balanced or close down. One press, one tackle, even across frames that run several steps. A gamepad may come later. |
+| 2026-12-06 | **Scripted attacker with seeded moves that react to the defender's distance** | Fixed paths would be memorised; a fully reactive AI is more work and the plan already has an RL attacker for later. Four moves with random side, sharpness and trigger give many different, honest duels. Its own generator keeps its choices independent of who defends. |
+| 2026-12-06 | **Seeded starts inside fair ranges** (about 30 m out, defender goal-side 8 to 12 m away) | Fixed starts would be memorised; fully random ones produce free goals and free tackles that teach nothing. |
+| 2026-12-06 | **An attack ends at once when the ball is won**; out off the defender is neutral; the time limit is a defender win | A clean, readable result for a person and a sharp signal for RL. Play-on until a clearance is kept for later. Holding an attacker up is good defending. |
+| 2026-12-06 | **Time limit 20 s for playing, 12 s for training** | Real attacks take 2 to 6 s. A longer limit is friendlier when playing; a shorter one wastes less simulation on rare stalls. One config setting. |
+| 2026-12-06 | **2 m run-off strip for players** | Stopping instantly at the edge was faster than braking, a free brake an agent could exploit. Real pitches have room past the lines. |
+| 2026-12-06 | **Rules in `sim/`, score and flow in `app/`; sessions of 20 attacks** | People and the RL defender are judged by exactly the same rules. A fixed session gives a score to compare against the trained defender. |
+
 ## Tooling and workflow
 
 | Date | Decision | Why |
