@@ -25,6 +25,7 @@ packages = ["sim", "app"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
@@ -34,4 +35,4 @@ target-version = "py313"
 select = ["E", "F", "I"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["sim", "app"]
+known-first-party = ["sim", "app", "tools"]
