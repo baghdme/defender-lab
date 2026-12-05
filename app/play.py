@@ -6,8 +6,10 @@ Four scenes play in turn:
 2. A shot into the goal ("GOAL" appears).
 3. A hard shot at the left post: it bounces off instead of passing through.
 4. The attacker dribbles at goal from the left, chasing the ball if a heavy touch leaves
-   it loose, while the defender runs at the ball and tackles within 0.6 m. Some tackles
-   win it, some miss and leave the defender slowed for 0.6 s.
+   it loose, and shoots at the far corner from about 16 m. Every other time the
+   defender starts in the way, runs at the ball and tackles within 0.6 m: some tackles
+   win it, some miss and leave the defender slowed for 0.6 s. Otherwise the defender
+   starts far away and the shot is clean: some score, some go wide.
 
 A scene ends 1 s after the ball stops or leaves the area. The moment the defender wins
 the ball, the picture holds for 1 s with "BALL WON", as the rules will end an attack
@@ -36,7 +38,7 @@ from app.view import View
 from sim.collide import find_contacts
 from sim.config import Config
 from sim.events import Goal, Tackle
-from sim.state import Body, Intent, Intents, State, state_hash
+from sim.state import Body, Intent, Intents, Shoot, State, state_hash
 from sim.step import step
 from sim.vec2 import Vec2
 
@@ -58,7 +60,7 @@ LAUNCHES: tuple[tuple[Vec2, Vec2], ...] = (
     (Vec2(-25, 10), Vec2(15, 0)),  # rolled along the defender's line
     _aimed(Vec2(-20, 25), Vec2(-1, 0), 20.0),  # shot into the goal
     _aimed(Vec2(-10, 12), Vec2(-3.66, 0), 35.0),  # hard shot at the left post
-    (DRIBBLE_START + Vec2(0.5, 0), Vec2(0, 0)),  # at the attacker's feet: the dribble
+    (DRIBBLE_START + Vec2(0.6, 0), Vec2(0, 0)),  # at the attacker's feet: the dribble
 )
 """Demo scenes, used in turn: the ball's start position and velocity. Every start is
 inside the area, so a restart is visibly a jump and never looks like a bounce off the
@@ -76,10 +78,19 @@ TURN_EVERY_TICKS = 120
 BALL_WON_FREEZE_TICKS = 60
 """When the defender wins the ball the demo holds the picture this long (1 s), then
 moves on, as the rules will end an attack there (P4)."""
+SHOOTING_DISTANCE = 16.0
+"""In the dribble scene the attacker shoots once this close to the middle of the goal,
+in metres (about the edge of the penalty area)."""
+FAR_CORNER_X = 2.8
+"""The attacker aims at the far side of the goal, this far from the middle, in metres."""
+CHASE_SPEED_LIMIT = 10.0
+"""The demo attacker only runs after a loose ball slower than this (not their own shot)."""
 DEMO_TACKLE_DISTANCE = 0.6
 """In the dribble scene the defender tackles once the ball is this close, in metres."""
 DRIBBLE_DEFENDER_START = Vec2(-8, 14)
-"""Where the defender starts the dribble scene: in the attacker's path to goal."""
+"""Where the defender starts a challenged dribble: in the attacker's path to goal."""
+DRIBBLE_DEFENDER_AWAY = Vec2(25, 30)
+"""Where the defender starts an unchallenged dribble: far away, so the shot is clean."""
 
 
 def launch_ball(index: int, config: Config) -> Body:
@@ -88,11 +99,11 @@ def launch_ball(index: int, config: Config) -> Body:
     return Body(pos=pos, vel=vel, radius=config.ball_radius)
 
 
-def start_scene(state: State, scene: int, config: Config) -> State:
+def start_scene(state: State, scene: int, config: Config, challenged: bool = True) -> State:
     """`state` with the ball, the players and possession set up for `scene`.
 
-    In the dribble scene the defender starts in the attacker's path; in the others they
-    carry on where they are.
+    In the dribble scene the defender starts in the attacker's path when `challenged`,
+    and far away otherwise; in the other scenes they carry on where they are.
     """
     dribble = scene == DRIBBLE_SCENE
     attacker = Body(
@@ -102,7 +113,8 @@ def start_scene(state: State, scene: int, config: Config) -> State:
     )
     defender = state.defender
     if dribble:
-        defender = Body(pos=DRIBBLE_DEFENDER_START, vel=Vec2(0, 0), radius=config.player_radius)
+        start = DRIBBLE_DEFENDER_START if challenged else DRIBBLE_DEFENDER_AWAY
+        defender = Body(pos=start, vel=Vec2(0, 0), radius=config.player_radius)
     return dataclasses.replace(
         state,
         ball=launch_ball(scene, config),
@@ -111,6 +123,15 @@ def start_scene(state: State, scene: int, config: Config) -> State:
         possession="attacker" if dribble else None,
         recovery=0,
     )
+
+
+def next_scene(scene: int, round_number: int) -> tuple[int, int]:
+    """The scene after `scene`, and the round number, which goes up after each full cycle.
+
+    The dribble scene is challenged by the defender in even rounds and not in odd ones.
+    """
+    following = (scene + 1) % len(LAUNCHES)
+    return following, round_number + (1 if following == 0 else 0)
 
 
 def start_state(config: Config) -> State:
@@ -133,8 +154,9 @@ def ball_is_done(state: State, config: Config) -> bool:
 def demo_intents(state: State, scene: int) -> Intents:
     """What the demo players want this update.
 
-    In the dribble scene the attacker heads for the middle of the goal with the ball,
-    runs at it when it is loose, and stops once the defender has it; the defender runs at the
+    In the dribble scene the attacker heads for the middle of the goal with the ball and
+    shoots at the far corner from 16 m, runs at a slow loose ball, and stands still
+    while a shot is in flight or the defender has the ball; the defender runs at the
     ball, tackles once it is within 0.6 m, and stands on the ball once it is won. In
     the other scenes the attacker stands still and the defender runs right, then left,
     switching every 2 s.
@@ -151,11 +173,17 @@ def demo_intents(state: State, scene: int) -> Intents:
             tackle=state.possession == "attacker" and to_ball.length() <= DEMO_TACKLE_DISTANCE,
         )
     if state.possession == "attacker":
-        attacker = Intent(move=(Vec2(0, 0) - state.attacker.pos).normalized())
-    elif state.possession is None:
+        to_goal = Vec2(0, 0) - state.attacker.pos
+        if to_goal.length() <= SHOOTING_DISTANCE:
+            far_corner = Vec2(FAR_CORNER_X if state.attacker.pos.x < 0 else -FAR_CORNER_X, 0)
+            # Keep running at goal; the shot fires once the ball is back at the feet.
+            attacker = Intent(move=to_goal.normalized(), shoot=Shoot(target=far_corner, power=1.0))
+        else:
+            attacker = Intent(move=to_goal.normalized())
+    elif state.possession is None and state.ball.vel.length() < CHASE_SPEED_LIMIT:
         attacker = Intent(move=(state.ball.pos - state.attacker.pos).normalized())
     else:
-        attacker = Intent()  # the defender has it: no running into their ball
+        attacker = Intent()  # a shot in flight, or the defender's ball: stand still
     return Intents(attacker=attacker, defender=defender)
 
 
@@ -226,6 +254,7 @@ def run(slow: bool) -> None:
     last_tackle: Tackle | None = None
     banner_until = 0
     frozen_ticks = 0
+    round_number = 0
     ticks_since_done = 0
     accumulator = 0.0
     total_steps = 0
@@ -253,8 +282,8 @@ def run(slow: bool) -> None:
                 # The defender has won the ball: hold the picture, then the next scene.
                 frozen_ticks -= 1
                 if frozen_ticks == 0:
-                    scene = (scene + 1) % len(LAUNCHES)
-                    prev = curr = start_scene(curr, scene, config)
+                    scene, round_number = next_scene(scene, round_number)
+                    prev = curr = start_scene(curr, scene, config, round_number % 2 == 0)
                 continue
             curr, events = step(curr, demo_intents(curr, scene), rng, config)
             total_steps += 1
@@ -270,8 +299,8 @@ def run(slow: bool) -> None:
             ticks_since_done = ticks_since_done + 1 if ball_is_done(curr, config) else 0
             if ticks_since_done >= RESTART_DELAY_TICKS:
                 # Restart only the ball, without sliding it back across the screen.
-                scene = (scene + 1) % len(LAUNCHES)
-                prev = curr = start_scene(curr, scene, config)
+                scene, round_number = next_scene(scene, round_number)
+                prev = curr = start_scene(curr, scene, config, round_number % 2 == 0)
                 ticks_since_done = 0
 
         lines = None
