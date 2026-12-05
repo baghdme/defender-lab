@@ -89,8 +89,8 @@ def _update_possession(state: State, rng: np.random.Generator, config: Config) -
 
     The owner loses it if it is beyond keep range or has left the area. A loose ball goes
     to a player who can control it; if both can, the closer one gets it, and an exact
-    tie is settled by one even random number. A defender who gains the ball stops it at
-    their feet.
+    tie is settled by one even random number. Whoever gains the ball stops it at their
+    feet: it takes their velocity.
     """
     if state.possession is not None:
         owner = getattr(state, state.possession)
@@ -110,10 +110,8 @@ def _update_possession(state: State, rng: np.random.Generator, config: Config) -
         winner = "attacker" if rng.random() < 0.5 else "defender"
     else:
         winner = min(candidates, key=lambda c: c[1])[0]
-    if winner == "defender":
-        stopped = dataclasses.replace(state.ball, vel=state.defender.vel)
-        return dataclasses.replace(state, ball=stopped, possession=winner)
-    return dataclasses.replace(state, possession=winner)
+    stopped = dataclasses.replace(state.ball, vel=getattr(state, winner).vel)
+    return dataclasses.replace(state, ball=stopped, possession=winner)
 
 
 def step(
