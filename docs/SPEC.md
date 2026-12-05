@@ -367,7 +367,7 @@ Events come back in the order they happened: `Tackle`, then `Shot`, then `Goal`.
   2 percentage points.
 - [x] A tackle beyond reach always misses. A miss gives 0.6 s at 30% speed with no new
   tackle; a success leaves the ball loose.
-- [ ] Shot speed matches power, the measured shot error matches calm and pressure, a
+- [x] Shot speed matches power, the measured shot error matches calm and pressure, a
   `Shot` event fires once, and there is no shot without the ball at the feet.
 - [x] A ball under 12 m/s is controlled; a faster one bounces without control.
   Possession is kept within 2.5 m and lost beyond; the closer player wins a loose ball.
