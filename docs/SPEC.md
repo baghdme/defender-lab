@@ -245,4 +245,8 @@ All values are starting points, tuned by feel once the game is playable (P4).
 - Net physics: the goal's sides and back stopping the ball (later; until then a goal ends
   the play).
 - Kicks and touches chosen by a player (in P2 the ball moves only by being bumped).
-- The OUT event, fouls and episode rules.
+- The OUT event (against the last player to touch the ball), fouls and episode rules.
+- The edge "free brake": a player running into an edge stops in one step, much faster
+  than braking (about 0.67 s from full speed), which a trained agent could exploit. To
+  fix in the rules phase, for example with a run-off strip past the lines where players
+  must brake normally, or by ending the episode when a player leaves the area.
