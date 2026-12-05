@@ -4,6 +4,7 @@ import dataclasses
 
 import numpy as np
 
+from sim.collide import find_contacts, resolve_contacts
 from sim.config import Config
 from sim.state import Body, Intent, Intents, State
 from sim.vec2 import Vec2
@@ -66,7 +67,9 @@ def step(
     given state is never changed; a new one is returned.
 
     Order within one update (docs/SPEC.md, P2): players' velocities move toward their
-    wishes, the ball slows down, then every body moves by its new velocity × dt.
+    wishes, the ball slows down, every body moves by its new velocity × dt, then all
+    contacts are gathered and resolved (pushed apart and bounced), which also keeps
+    players inside the area.
 
     Args:
         state: The world now.
@@ -77,11 +80,12 @@ def step(
     Returns:
         The world one update later, and the events that happened during it.
     """
-    new_state = dataclasses.replace(
+    moved = dataclasses.replace(
         state,
         tick=state.tick + 1,
         ball=_roll_ball(state.ball, config),
         attacker=_drive_player(state.attacker, intents.attacker, config),
         defender=_drive_player(state.defender, intents.defender, config),
     )
+    new_state = resolve_contacts(moved, find_contacts(moved, config), config)
     return new_state, ()
