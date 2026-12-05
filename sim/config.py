@@ -34,6 +34,16 @@ class Config:
         bounce_player_post: Bounciness when a player runs into a post.
         bounce_ball_player: Bounciness of the ball off a player.
         bounce_ball_post: Bounciness of the ball off a post.
+        reach: Distance from a player's centre to the ball's centre within which the
+            ball is at their feet, in metres.
+        touch_speed_factor: A dribble touch sends the ball this many times faster than
+            the player is running.
+        touch_direction_error: Typical (standard deviation) direction error of a dribble
+            touch, in degrees.
+        touch_strength_error: Typical (standard deviation) strength error of a dribble
+            touch, as a share of the planned speed.
+        keep_range: A player keeps possession while the ball stays within this distance
+            of their centre, in metres.
     """
 
     pitch_width: float = 68.0
@@ -52,3 +62,8 @@ class Config:
     bounce_player_post: float = 0.0
     bounce_ball_player: float = 0.5
     bounce_ball_post: float = 0.7
+    reach: float = 0.7
+    touch_speed_factor: float = 1.3
+    touch_direction_error: float = 3.0
+    touch_strength_error: float = 0.08
+    keep_range: float = 2.5
