@@ -40,12 +40,14 @@ class State:
         ball: The ball.
         attacker: The attacking player.
         defender: The defending player.
+        possession: Whose ball it is: "attacker", "defender", or None when it is loose.
     """
 
     tick: int
     ball: Body
     attacker: Body
     defender: Body
+    possession: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +79,10 @@ def _flatten(value: object) -> str:
     Floats use `float.hex`, which writes every bit of the number, so two floats give
     the same text only if they are exactly equal.
     """
+    if value is None:
+        return "None"
+    if isinstance(value, str):
+        return repr(value)
     if isinstance(value, float):
         return value.hex()
     if isinstance(value, int):

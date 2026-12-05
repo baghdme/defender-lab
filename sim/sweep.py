@@ -83,7 +83,11 @@ def time_of_impact(offset: Vec2, rel_vel: Vec2, touch: float, t_max: float) -> f
 
 
 def obstacles(
-    attacker: Body, defender: Body, posts: tuple[Vec2, Vec2], config: Config
+    attacker: Body,
+    defender: Body,
+    posts: tuple[Vec2, Vec2],
+    config: Config,
+    ignore: str | None = None,
 ) -> tuple[Obstacle, ...]:
     """The posts and both players as obstacles for the ball, in a fixed order.
 
@@ -92,11 +96,16 @@ def obstacles(
         defender: The defender at the start of the step, with this step's velocity.
         posts: Centres of the left and right posts.
         config: Gives the radii and the bounciness.
+        ignore: "attacker" or "defender" to leave that player out: the player in
+            possession, whose touches replace the bounce. None keeps both.
     """
     still = Vec2(0.0, 0.0)
-    return (
-        Obstacle(attacker.pos, attacker.vel, attacker.radius, config.bounce_ball_player),
-        Obstacle(defender.pos, defender.vel, defender.radius, config.bounce_ball_player),
+    players = (("attacker", attacker), ("defender", defender))
+    return tuple(
+        Obstacle(player.pos, player.vel, player.radius, config.bounce_ball_player)
+        for name, player in players
+        if name != ignore
+    ) + (
         Obstacle(posts[0], still, config.post_radius, config.bounce_ball_post),
         Obstacle(posts[1], still, config.post_radius, config.bounce_ball_post),
     )

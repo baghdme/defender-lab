@@ -1,14 +1,15 @@
 """Real-time window: the fixed timestep, drawing and the physics so far, working together.
 
-The ball is launched three ways in turn, 1 s after the previous ball stops or leaves
-the area: rolled along the defender's line (it bounces off the players), shot into the
-goal ("GOAL" appears), and shot hard at the left post (it bounces off instead of passing
-through). The defender runs right, then left, switching every 2 s, and shoves the
-attacker, who stands in its path.
+Four scenes play in turn, each ending 1 s after the ball stops, leaves the area or is
+won by the defender: the ball rolled along the defender's line (the defender controls
+it), a shot into the goal ("GOAL" appears), a hard shot at the left post (it bounces off
+instead of passing through), and the attacker dribbling at goal from the left (chasing
+the ball if a heavy touch leaves it loose). The defender runs right, then left,
+switching every 2 s.
 
 Press F3 for the debug overlay: tick, steps this frame, alpha, fps, game time against
-real time, the state hash, current contacts and the last goal. Esc or closing the window
-quits.
+real time, the state hash, current contacts, possession and the last goal. Esc or
+closing the window quits.
 
 Run:
     python -m app.play          normal speed
@@ -45,13 +46,18 @@ def _aimed(start: Vec2, target: Vec2, speed: float) -> tuple[Vec2, Vec2]:
     return start, (target - start).normalized() * speed
 
 
+STANDING_ATTACKER = Vec2(12, 10)
+DRIBBLE_START = Vec2(-20, 25)
 LAUNCHES: tuple[tuple[Vec2, Vec2], ...] = (
     (Vec2(-25, 10), Vec2(15, 0)),  # rolled along the defender's line
     _aimed(Vec2(-20, 25), Vec2(-1, 0), 20.0),  # shot into the goal
     _aimed(Vec2(-10, 12), Vec2(-3.66, 0), 35.0),  # hard shot at the left post
+    (DRIBBLE_START + Vec2(0.5, 0), Vec2(0, 0)),  # at the attacker's feet: the dribble
 )
-"""Demo ball launches, used in turn: (start position, velocity). Every start is inside
-the area, so a restart is visibly a jump and never looks like a bounce off the edge."""
+"""Demo scenes, used in turn: the ball's start position and velocity. Every start is
+inside the area, so a restart is visibly a jump and never looks like a bounce off the
+edge. The last scene is the attacker dribbling at goal."""
+DRIBBLE_SCENE = len(LAUNCHES) - 1
 GOAL_BANNER_TICKS = 60
 """How long "GOAL" stays on screen after a goal, in updates (1 s)."""
 GOAL_GOLD = (255, 200, 40)
@@ -69,31 +75,57 @@ def launch_ball(index: int, config: Config) -> Body:
     return Body(pos=pos, vel=vel, radius=config.ball_radius)
 
 
-def start_state(config: Config) -> State:
-    """The demo's starting state: the first launch, the defender at (0, 10) and the
-    attacker standing further along the same line."""
-    return State(
-        tick=0,
-        ball=launch_ball(0, config),
-        attacker=Body(pos=Vec2(12, 10), vel=Vec2(0, 0), radius=config.player_radius),
-        defender=Body(pos=Vec2(0, 10), vel=Vec2(0, 0), radius=config.player_radius),
+def start_scene(state: State, scene: int, config: Config) -> State:
+    """`state` with the ball, the attacker and possession set up for `scene`.
+
+    The defender carries on where they are.
+    """
+    dribble = scene == DRIBBLE_SCENE
+    attacker = Body(
+        pos=DRIBBLE_START if dribble else STANDING_ATTACKER,
+        vel=Vec2(0, 0),
+        radius=config.player_radius,
+    )
+    return dataclasses.replace(
+        state,
+        ball=launch_ball(scene, config),
+        attacker=attacker,
+        possession="attacker" if dribble else None,
     )
 
 
+def start_state(config: Config) -> State:
+    """The demo's starting state: the first scene, with the defender at (0, 10)."""
+    still = Body(pos=Vec2(0, 10), vel=Vec2(0, 0), radius=config.player_radius)
+    blank = State(tick=0, ball=launch_ball(0, config), attacker=still, defender=still)
+    return start_scene(blank, 0, config)
+
+
 def ball_is_done(state: State, config: Config) -> bool:
-    """True once the ball has stopped or left the area on any side.
+    """True once the ball has stopped, left the area on any side, or the defender has it.
 
     Only the demo restarts on this; it is not a game rule.
     """
     x, y = state.ball.pos.x, state.ball.pos.y
     outside = abs(x) > config.pitch_width / 2 or not 0 <= y <= config.pitch_depth
-    return state.ball.vel.length() == 0 or outside
+    return state.ball.vel.length() == 0 or outside or state.possession == "defender"
 
 
-def demo_intents(tick: int) -> Intents:
-    """The attacker stands still; the defender runs right, then left, every 2 s."""
-    direction = 1.0 if (tick // TURN_EVERY_TICKS) % 2 == 0 else -1.0
-    return Intents(attacker=Intent(), defender=Intent(move=Vec2(direction, 0)))
+def demo_intents(state: State, scene: int) -> Intents:
+    """What the demo players want this update.
+
+    The defender runs right, then left, switching every 2 s. In the dribble scene the
+    attacker heads for the middle of the goal with the ball, and runs at the ball when a
+    heavy touch leaves it loose; in the other scenes they stand still.
+    """
+    direction = 1.0 if (state.tick // TURN_EVERY_TICKS) % 2 == 0 else -1.0
+    defender = Intent(move=Vec2(direction, 0))
+    if scene != DRIBBLE_SCENE:
+        return Intents(attacker=Intent(), defender=defender)
+    target = Vec2(0, 0) if state.possession == "attacker" else state.ball.pos
+    return Intents(
+        attacker=Intent(move=(target - state.attacker.pos).normalized()), defender=defender
+    )
 
 
 def overlay_lines(
@@ -112,6 +144,7 @@ def overlay_lines(
         f"game time {total_steps * config.dt:7.2f} s   real time {real_time:7.2f} s",
         f"state hash {state_hash(curr)}",
         "contacts " + contacts_text(curr, config),
+        f"possession {curr.possession or 'loose'}",
         "last goal " + (f"at tick {last_goal.tick}" if last_goal else "none"),
     ]
 
@@ -149,7 +182,7 @@ def run(slow: bool) -> None:
     rng = np.random.default_rng(0)
 
     prev = curr = start_state(config)
-    launches = 1
+    scene = 0
     last_goal: Goal | None = None
     banner_until = 0
     ticks_since_done = 0
@@ -175,7 +208,7 @@ def run(slow: bool) -> None:
 
         for _ in range(frame.steps):
             prev = curr
-            curr, events = step(curr, demo_intents(curr.tick), rng, config)
+            curr, events = step(curr, demo_intents(curr, scene), rng, config)
             total_steps += 1
             for event in events:
                 if isinstance(event, Goal):
@@ -184,9 +217,8 @@ def run(slow: bool) -> None:
             ticks_since_done = ticks_since_done + 1 if ball_is_done(curr, config) else 0
             if ticks_since_done >= RESTART_DELAY_TICKS:
                 # Restart only the ball, without sliding it back across the screen.
-                ball = launch_ball(launches, config)
-                launches += 1
-                prev = curr = dataclasses.replace(curr, ball=ball)
+                scene = (scene + 1) % len(LAUNCHES)
+                prev = curr = start_scene(curr, scene, config)
                 ticks_since_done = 0
 
         lines = None
