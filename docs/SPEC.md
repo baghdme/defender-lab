@@ -324,9 +324,11 @@ The random generator is used here for the first time. It is only ever read insid
 5. **The ball slows down**, as in P2.
 6. **Players move**, as in P2.
 7. **The ball travels its whole path**, as in P2, except that the player in possession is
-   not an obstacle: their touches replace the bounce.
+   not an obstacle (their touches replace the bounce), and neither is a player who can
+   control the loose ball as this update starts (they collect it instead of bouncing
+   it). A ball too fast to control still bounces off as a block.
 8. **Remaining contacts are gathered, then resolved**, as in P2, skipping the ball and
-   the player in possession.
+   the players from step 7.
 9. **Possession.**
    - Nobody has it: each player with the ball within reach, moving slower than
      12 m/s relative to them and not moving away from them, can control it. (So a
