@@ -648,7 +648,8 @@ Drawing only; the simulation does not change.
 - [x] A recorded session (a bot defender with random tackle presses) replays with every
   attack's hash matching; a session file stays under 1 MB.
 - [x] The replay viewer runs: pause, fast-forward, next attack, hash OK shown.
-- [ ] By eye: players read as footballers and a tackle is visible without F3.
+- [x] By eye: players read as footballers and a tackle is visible without F3. (Mohamad:
+  "looks great", after the slide was made to animate.)
 - [ ] `v0.1` is tagged; the README shows the GIF and links the video.
 
 ### Not in P5
