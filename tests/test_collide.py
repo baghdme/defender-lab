@@ -11,7 +11,9 @@ from sim.config import Config
 from sim.state import Body, State
 from sim.vec2 import Vec2
 
-CONFIG = Config()
+CONFIG = Config(run_off=0.0)
+"""The P2 edge rules: players stopped exactly at the lines. The 2 m run-off strip
+(added in P4) is tested in test_rules.py."""
 R = CONFIG.player_radius
 BALL_R = CONFIG.ball_radius
 

@@ -7,9 +7,9 @@ import numpy as np
 from sim.collide import find_contacts, post_positions, resolve_contacts
 from sim.config import Config
 from sim.dribble import moving_away, touch
-from sim.events import Event, Events, Goal, Shot, Tackle
-from sim.goal import crossed_goal_line
-from sim.shoot import shoot_ball
+from sim.events import BallWon, Event, Events, Goal, Out, Shot, Tackle, Timeout
+from sim.goal import crossed_goal_line, crossed_line
+from sim.shoot import contested, shoot_ball
 from sim.state import Body, Intent, Intents, State
 from sim.sweep import obstacles, sweep_ball
 from sim.tackle import attempt_tackle, loose_chance, tackle_chance
@@ -155,6 +155,10 @@ def step(
        loose ball goes to a player who can control it, the closer one first.
     9. If the ball's path crossed into the goal, a `Goal` event is returned.
     10. The defender's recovery counts down.
+    11. Rules events (P4): `Out` when the ball's path crosses a line of the area,
+        `BallWon` when the defender gains possession, `Timeout` on the update that
+        reaches the time limit. `last_touch` follows touches, shots, tackles that reach
+        the ball, gaining control, and bounces off players.
 
     The random generator is read only in steps 2, 3 and 8, in that order.
 
@@ -184,6 +188,7 @@ def step(
     events: list[Event] = []
     recovery = max(0, state.recovery - 1)
     scramble = state.scramble
+    last_touch = state.last_touch
 
     if intents.defender.tackle and not recovering and owns == "attacker":
         chances = (
@@ -192,6 +197,8 @@ def step(
         )
         outcome, ball = attempt_tackle(ball, attacker, defender, rng, config)
         events.append(Tackle(tick, outcome, *chances))
+        if outcome != "missed":
+            last_touch = "defender"
         if outcome == "missed":
             recovery = round(config.recovery_time / config.dt)
         else:
@@ -202,13 +209,17 @@ def step(
     shoot = intents.attacker.shoot
     at_feet = (ball.pos - attacker.pos).length() <= config.reach
     if shoot is not None and owns == "attacker" and at_feet:
+        was_contested = contested(ball, attacker, defender, config)
         ball = shoot_ball(ball, attacker, defender, shoot, rng, config)
         owns = None
-        events.append(Shot(tick=tick))
+        last_touch = "attacker"
+        events.append(Shot(tick=tick, contested=was_contested))
 
     if owns is not None:
         owner = attacker if owns == "attacker" else defender
-        ball = touch(ball, owner, getattr(intents, owns).move, rng, config) or ball
+        touched = touch(ball, owner, getattr(intents, owns).move, rng, config)
+        if touched is not None:
+            ball, last_touch = touched, owns
     ball = dataclasses.replace(ball, vel=_slow_ball(ball.vel, config))
 
     players = (("attacker", attacker), ("defender", defender))
@@ -220,6 +231,9 @@ def step(
         )
     things = obstacles(attacker, defender, post_positions(config), config, passes_through)
     swept = sweep_ball(ball, things, config.dt)
+    for hit in swept.hits:
+        if hit in ("attacker", "defender"):
+            last_touch = hit
 
     moved = dataclasses.replace(
         state,
@@ -232,8 +246,23 @@ def step(
         scramble=max(0, scramble - 1),
     )
     contacts = find_contacts(moved, config, ball_ignores=passes_through)
+    for contact in contacts:
+        if contact.a == "ball" and contact.b in ("attacker", "defender"):
+            last_touch = contact.b
     new_state = resolve_contacts(moved, contacts, config)
     new_state = _update_possession(new_state, rng, config)
+    gained = new_state.possession is not None and new_state.possession != owns
+    if gained:
+        last_touch = new_state.possession
+    new_state = dataclasses.replace(new_state, last_touch=last_touch)
+
     if crossed_goal_line(swept.path, config):
         events.append(Goal(tick=tick))
+    line = crossed_line(swept.path, config)
+    if line is not None:
+        events.append(Out(tick=tick, line=line, last_touch=last_touch))
+    if gained and new_state.possession == "defender":
+        events.append(BallWon(tick=tick))
+    if tick == round(config.attack_time_limit / config.dt):
+        events.append(Timeout(tick=tick))
     return new_state, tuple(events)

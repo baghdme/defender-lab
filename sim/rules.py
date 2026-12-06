@@ -1,0 +1,54 @@
+"""The rules: when an attack is over, who won it, and why.
+
+Plain code over the events `step()` returns during an attack, so a person playing and
+the RL defender in training are judged by exactly the same rules.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from sim.events import BallWon, Event, Goal, Out, Shot, Timeout
+
+
+@dataclass(frozen=True, slots=True)
+class Outcome:
+    """How an attack ended.
+
+    Attributes:
+        winner: "attacker", "defender" or "nobody".
+        reason: "goal", "ball won", "wide" (out over the goal line off the attacker),
+            "missed" (the same after a shot the defender did not contest), "out" or
+            "time".
+    """
+
+    winner: str
+    reason: str
+
+
+def attack_outcome(events: Sequence[Event]) -> Outcome | None:
+    """The outcome if the attack's events so far end it, or None if play goes on.
+
+    `events` are all the events of the attack in order (one update's events also work).
+    A goal wins over anything else. Ball won, out (off either player: in a 1v1 with no
+    keeper, putting it out stops the attack) and the time limit are defender wins. Out
+    over the goal line off the attacker after his last shot is "wide", a defender win,
+    only if the defender contested that shot; otherwise it is a missed chance and
+    nobody wins: the defender was beaten and the attacker missed.
+    """
+    if any(isinstance(e, Goal) for e in events):
+        return Outcome("attacker", "goal")
+    last_shot: Shot | None = None
+    for event in events:
+        if isinstance(event, Shot):
+            last_shot = event
+        elif isinstance(event, BallWon):
+            return Outcome("defender", "ball won")
+        elif isinstance(event, Out):
+            if event.line == "goal line" and event.last_touch == "attacker":
+                if last_shot is not None and not last_shot.contested:
+                    return Outcome("nobody", "missed")
+                return Outcome("defender", "wide")
+            return Outcome("defender", "out")
+        elif isinstance(event, Timeout):
+            return Outcome("defender", "time")
+    return None

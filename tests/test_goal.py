@@ -82,8 +82,9 @@ def test_40_m_s_shot_still_gives_exactly_one_goal() -> None:
 
 
 def test_ball_crossing_wide_is_not_a_goal() -> None:
-    """Over the goal line at x = 6, outside the posts: no event."""
-    assert events_over(ball_state(Vec2(6, 5), Vec2(0, -15)), steps=60) == []
+    """Over the goal line at x = 6, outside the posts: no goal (since P4, an Out event)."""
+    found = events_over(ball_state(Vec2(6, 5), Vec2(0, -15)), steps=60)
+    assert not any(isinstance(e, Goal) for _, e in found)
 
 
 def test_ball_leaving_the_goal_from_behind_is_not_a_goal() -> None:

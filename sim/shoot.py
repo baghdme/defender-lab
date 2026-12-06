@@ -11,6 +11,7 @@ import numpy as np
 
 from sim.config import Config
 from sim.state import Body, Shoot
+from sim.vec2 import Vec2
 
 
 def shot_error(attacker: Body, defender: Body, power: float, config: Config) -> float:
@@ -27,6 +28,28 @@ def shot_error(attacker: Body, defender: Body, power: float, config: Config) -> 
         + config.shot_error_power * power
         + config.shot_error_pressure * closeness
     )
+
+
+def _distance_to_segment(point: Vec2, start: Vec2, end: Vec2) -> tuple[float, float]:
+    """Distance from `point` to the piece from `start` to `end`, and how far along it the
+    nearest point is (0 at `start`, 1 at `end`)."""
+    along = end - start
+    share = (point - start).dot(along) / along.dot(along)
+    nearest = start + along * max(0.0, min(1.0, share))
+    return (point - nearest).length(), share
+
+
+def contested(ball: Body, attacker: Body, defender: Body, config: Config) -> bool:
+    """Whether the defender contests a shot taken now.
+
+    Contested means pressing the shooter (centres within `pressure_range`) or in the way:
+    within `pressure_range` of the line from the ball to the middle of the goal, and
+    between them. A defender beaten and left behind does neither.
+    """
+    if (defender.pos - attacker.pos).length() <= config.pressure_range:
+        return True
+    gap, share = _distance_to_segment(defender.pos, ball.pos, Vec2(0.0, 0.0))
+    return gap <= config.pressure_range and 0.0 < share < 1.0
 
 
 def shoot_ball(

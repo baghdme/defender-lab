@@ -155,7 +155,8 @@ def test_a_won_tackle_in_the_same_update_stops_the_shot() -> None:
         FixedRng(uniform=0.0),  # type: ignore[arg-type]
         CONFIG,
     )
-    assert [type(e) for e in events] == [Tackle]
+    assert Tackle in [type(e) for e in events]
+    assert Shot not in [type(e) for e in events]
 
 
 def test_same_seed_same_shot() -> None:

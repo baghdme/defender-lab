@@ -1,36 +1,27 @@
-"""Real-time window: the fixed timestep, drawing and the physics so far, working together.
+"""The window: the playable game by default, or the physics demo scenes with --demo.
 
-Four scenes play in turn:
+The game (app/game.py) is a session of 20 attacks: you defend (blue) against the
+scripted attacker. Arrows or WASD to move, Shift to jockey at half speed, Space to
+tackle, P to pause, R to restart, F3 for the debug overlay, Esc to quit. A tackle shows
+as a short lunge line: green won, yellow poked loose, red missed.
+
+The demo plays four scenes in turn, by itself:
 
 1. The ball rolled along the defender's line; the defender may control it.
 2. A shot into the goal ("GOAL" appears).
 3. A hard shot at the left post: it bounces off instead of passing through.
-4. The attacker dribbles at goal from the left, chasing the ball if a heavy touch leaves
-   it loose, and shoots at the far corner from about 16 m. Every other time the
-   defender starts in the way, runs at the ball and tackles within 0.6 m: some tackles
-   win it, some miss and leave the defender slowed for 0.6 s. Otherwise the defender
-   starts far away and the shot is clean: some score, some go wide.
+4. The attacker dribbles at goal from the left and shoots at the far corner from about
+   16 m. Every other time the defender starts in the way and tackles within 0.6 m;
+   otherwise the shot is clean.
 
-A scene ends 1 s after the ball stops or leaves the area. The moment the defender wins
-the ball, the picture holds for 1 s with "BALL WON", as the rules will end an attack
-there (P4). Outside scene 4 the defender runs right, then left, switching every 2 s.
-
-Press F3 for the debug overlay: tick, steps this frame, alpha, fps, game time against
-real time, the state hash, current contacts, possession, the last tackle, recovery and
-the last goal. Esc or closing the window quits.
-
-With --keys you play the defender (blue) against the scripted attacker. Every attack
-starts from a new seeded position and the attacker picks a move (straight, cut inside,
-go wide, stop and turn), shown in F3. Arrows or WASD to move, Shift held to jockey at
-half speed, Space to tackle. A tackle shows as a short lunge line: green if it won the
-ball, yellow if it poked it loose, red if it missed. F3 also shows the chances the last
-tackle had, and the last shot's distance and speed. Every shot, tackle, goal and change
-of possession is also written to logs/play.txt, so an odd moment can be read back.
+A demo scene ends 1 s after the ball stops or leaves the area, or holds for 1 s with
+"BALL WON" when the defender wins it. F3 shows the debug overlay.
 
 Run:
-    python -m app.play          the demo scenes
-    python -m app.play --keys   you defend with the keyboard
-    python -m app.play --slow   adds 50 ms to every frame, imitating a weak computer
+    python -m app.play            play a session of 20 attacks
+    python -m app.play --seed 7   another session seed
+    python -m app.play --demo     the physics demo scenes
+    python -m app.play --slow     adds 50 ms to every frame, imitating a weak computer
 """
 
 import argparse
@@ -40,16 +31,15 @@ import time
 import numpy as np
 import pygame
 
-from app.controls import PressLatch, move_from_keys
+from app.controls import move_from_keys
 from app.interpolate import interpolate
-from app.playlog import PlayLog, describe
 from app.render import draw_frame
 from app.timestep import Advance, advance
 from app.view import View
-from sim.attacker import AttackerMemory, AttackPlan, attacker_intent, plan_attack, start_attack
+from sim.attacker import AttackPlan
 from sim.collide import find_contacts
 from sim.config import Config
-from sim.events import Goal, Shot, Tackle
+from sim.events import Goal, Tackle
 from sim.state import Body, Intent, Intents, Shoot, State, state_hash
 from sim.step import step
 from sim.vec2 import Vec2
@@ -284,33 +274,21 @@ def draw_lunge(
     )
 
 
-def new_attack(number: int, config: Config) -> tuple[State, AttackPlan]:
-    """Attack number `number`: its opening positions and the attacker's plan.
-
-    The attack's own generator is seeded with its number, so attack 7 is always the same.
-    """
-    attack_rng = np.random.default_rng(number)
-    return start_attack(attack_rng, config), plan_attack(attack_rng)
-
-
 def plan_text(number: int, plan: AttackPlan) -> str:
     """The attacker's plan for the F3 overlay, such as "attack 3: cut inside, left"."""
     side = "right" if plan.side > 0 else "left"
     return f"attack {number}: {plan.move}, {side}, trigger {plan.trigger:.1f} m"
 
 
-def run(slow: bool, keys: bool) -> None:
-    """Open the window and run the fixed-timestep loop until the window is closed.
+def run_demo(slow: bool) -> None:
+    """Open the window and play the demo scenes until the window is closed.
 
     Args:
         slow: Add a delay to every frame, imitating a weak computer.
-        keys: The person controls the defender with the keyboard, against the scripted
-            attacker; otherwise the demo scenes play by themselves.
     """
     pygame.init()
     screen = pygame.display.set_mode(WINDOW_SIZE)
-    pygame.display.set_caption("Defender Lab" + (" (slow)" if slow else ""))
-    pygame.key.set_repeat()  # a held key sends one key-down, never repeats
+    pygame.display.set_caption("Defender Lab demo" + (" (slow)" if slow else ""))
     font = pygame.font.SysFont("consolas", 18)
     banner_font = pygame.font.SysFont("arial", 64, bold=True)
     frame_limiter = pygame.time.Clock()
@@ -321,17 +299,6 @@ def run(slow: bool, keys: bool) -> None:
 
     scene = 0
     prev = curr = start_state(config)
-    attack_number = 0
-    plan: AttackPlan | None = None
-    log = PlayLog() if keys else None
-    last_shot = "none"
-    memory = AttackerMemory()
-    if keys:
-        prev = curr = (attack := new_attack(attack_number, config))[0]
-        plan = attack[1]
-        if log is not None:
-            log.write([f"--- {plan_text(attack_number, plan)}"])
-    tackle_button = PressLatch()
     lunge_until = 0
     lunge_toward = Vec2(0, 0)
     lunge_outcome = "missed"
@@ -355,9 +322,6 @@ def run(slow: bool, keys: bool) -> None:
                 running = False
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_F3:
                 show_overlay = not show_overlay
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE:
-                tackle_button.press()
-        held_move = keyboard_move(pygame.key.get_pressed()) if keys else Vec2(0, 0)
 
         now = time.perf_counter()
         frame = advance(accumulator, now - last, config.dt)
@@ -370,28 +334,10 @@ def run(slow: bool, keys: bool) -> None:
                 # The defender has won the ball: hold the picture, then the next scene.
                 frozen_ticks -= 1
                 if frozen_ticks == 0:
-                    if keys:
-                        attack_number += 1
-                        curr, plan = new_attack(attack_number, config)
-                        prev, memory = curr, AttackerMemory()
-                        if log is not None:
-                            log.write([f"--- {plan_text(attack_number, plan)}"])
-                    else:
-                        scene, round_number = next_scene(scene, round_number)
-                        prev = curr = start_scene(curr, scene, config, round_number % 2 == 0)
+                    scene, round_number = next_scene(scene, round_number)
+                    prev = curr = start_scene(curr, scene, config, round_number % 2 == 0)
                 continue
-            if keys and plan is not None:
-                attacker, memory = attacker_intent(plan, memory, curr, config)
-                player = Intent(move=held_move, tackle=tackle_button.take())
-                intents = Intents(attacker=attacker, defender=player)
-            else:
-                intents = demo_intents(curr, scene)
-            curr, events = step(curr, intents, rng, config)
-            if log is not None:
-                log.write(describe(prev, curr, events, config))
-            if any(isinstance(e, Shot) for e in events):
-                out, speed = prev.attacker.pos.length(), curr.ball.vel.length()
-                last_shot = f"{out:.1f} m out, {speed:.1f} m/s"
+            curr, events = step(curr, demo_intents(curr, scene), rng, config)
             total_steps += 1
             for event in events:
                 if isinstance(event, Goal):
@@ -408,15 +354,8 @@ def run(slow: bool, keys: bool) -> None:
             ticks_since_done = ticks_since_done + 1 if ball_is_done(curr, config) else 0
             if ticks_since_done >= RESTART_DELAY_TICKS:
                 # Restart only the ball, without sliding it back across the screen.
-                if keys:
-                    attack_number += 1
-                    curr, plan = new_attack(attack_number, config)
-                    prev, memory = curr, AttackerMemory()
-                    if log is not None:
-                        log.write([f"--- {plan_text(attack_number, plan)}"])
-                else:
-                    scene, round_number = next_scene(scene, round_number)
-                    prev = curr = start_scene(curr, scene, config, round_number % 2 == 0)
+                scene, round_number = next_scene(scene, round_number)
+                prev = curr = start_scene(curr, scene, config, round_number % 2 == 0)
                 ticks_since_done = 0
 
         lines = None
@@ -425,9 +364,6 @@ def run(slow: bool, keys: bool) -> None:
             lines = overlay_lines(
                 curr, frame, fps, total_steps, now - started, config, last_goal, last_tackle
             )
-            if plan is not None:
-                lines.append(plan_text(attack_number, plan))
-                lines.append(f"last shot {last_shot}")
         shown = interpolate(prev, curr, frame.alpha)
         draw_frame(screen, view, config, shown, font, lines)
         if total_steps < lunge_until:
@@ -442,24 +378,26 @@ def run(slow: bool, keys: bool) -> None:
             time.sleep(SLOW_FRAME_DELAY)
         frame_limiter.tick(FRAME_CAP)
 
-    if log is not None:
-        log.close()
     pygame.quit()
 
 
 def main() -> None:
-    """Parse the command line and run the demo."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    """Parse the command line and start the game, or the demo scenes with --demo."""
+    parser = argparse.ArgumentParser(description="Defender Lab: defend 20 attacks.")
+    parser.add_argument(
+        "--demo", action="store_true", help="watch the physics demo scenes instead of playing"
+    )
+    parser.add_argument("--seed", type=int, default=0, help="session seed (default 0)")
     parser.add_argument(
         "--slow", action="store_true", help="add 50 ms to every frame to imitate a weak computer"
     )
-    parser.add_argument(
-        "--keys",
-        action="store_true",
-        help="defend with the keyboard against the dribbling attacker",
-    )
     args = parser.parse_args()
-    run(args.slow, args.keys)
+    if args.demo:
+        run_demo(args.slow)
+    else:
+        from app.game import run_game  # imported here: app.game imports from this module
+
+        run_game(args.seed, args.slow)
 
 
 if __name__ == "__main__":
