@@ -93,3 +93,4 @@ Benchmark defenders, 1,000 attacks each (seed 0):
 | stands (does nothing) | 67 | 676 | 257 |
 | jockeys (goal-side, never tackles) | 255 | 578 | 167 |
 | presses (charges and tackles) | 665 | 290 | 45 |
+| blends (jockeys, then presses within 3 m) | 791 | 173 | 36 |
