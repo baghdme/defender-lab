@@ -1,0 +1,203 @@
+{
+ "seed": 0,
+ "bot": "blends",
+ "picks": [
+  {
+   "number": 201,
+   "caption": "Slide tackle wins it",
+   "labels": [
+    "slide wins it"
+   ],
+   "key": 180
+  },
+  {
+   "number": 689,
+   "caption": "Timed slide wins it",
+   "labels": [
+    "slide wins it"
+   ],
+   "key": 180
+  },
+  {
+   "number": 768,
+   "caption": "Slide tackle wins it",
+   "labels": [
+    "slide wins it"
+   ],
+   "key": 180
+  },
+  {
+   "number": 403,
+   "caption": "Stops, turns, scores",
+   "labels": [
+    "stop and turn, goal"
+   ],
+   "key": 141
+  },
+  {
+   "number": 16,
+   "caption": "stop and turn, goal",
+   "labels": [
+    "stop and turn, goal"
+   ],
+   "key": 166
+  },
+  {
+   "number": 1137,
+   "caption": "stop and turn, goal",
+   "labels": [
+    "stop and turn, goal"
+   ],
+   "key": 167
+  },
+  {
+   "number": 943,
+   "caption": "Poked loose and away",
+   "labels": [
+    "poked loose"
+   ],
+   "key": 70
+  },
+  {
+   "number": 1279,
+   "caption": "poked loose",
+   "labels": [
+    "poked loose"
+   ],
+   "key": 68
+  },
+  {
+   "number": 1867,
+   "caption": "Poked loose, then won",
+   "labels": [
+    "poked loose"
+   ],
+   "key": 110
+  },
+  {
+   "number": 722,
+   "caption": "cut inside, goal",
+   "labels": [
+    "cut inside, goal"
+   ],
+   "key": 148
+  },
+  {
+   "number": 1153,
+   "caption": "Cuts inside and finishes",
+   "labels": [
+    "cut inside, goal"
+   ],
+   "key": 150
+  },
+  {
+   "number": 1352,
+   "caption": "cut inside, goal",
+   "labels": [
+    "cut inside, goal"
+   ],
+   "key": 156
+  },
+  {
+   "number": 589,
+   "caption": "Straight at goal",
+   "labels": [
+    "straight, goal"
+   ],
+   "key": 147
+  },
+  {
+   "number": 1601,
+   "caption": "straight, goal",
+   "labels": [
+    "straight, goal"
+   ],
+   "key": 157
+  },
+  {
+   "number": 695,
+   "caption": "straight, goal",
+   "labels": [
+    "straight, goal"
+   ],
+   "key": 170
+  },
+  {
+   "number": 1994,
+   "caption": "Own goal!",
+   "labels": [
+    "own goal"
+   ],
+   "key": 234
+  },
+  {
+   "number": 1795,
+   "caption": "own goal",
+   "labels": [
+    "own goal",
+    "poked loose"
+   ],
+   "key": 332
+  },
+  {
+   "number": 1831,
+   "caption": "own goal",
+   "labels": [
+    "own goal",
+    "poked loose"
+   ],
+   "key": 158
+  },
+  {
+   "number": 1045,
+   "caption": "Goes wide and scores",
+   "labels": [
+    "go wide, goal"
+   ],
+   "key": 204
+  },
+  {
+   "number": 408,
+   "caption": "go wide, goal",
+   "labels": [
+    "go wide, goal"
+   ],
+   "key": 201
+  },
+  {
+   "number": 1620,
+   "caption": "go wide, goal",
+   "labels": [
+    "go wide, goal"
+   ],
+   "key": 199
+  },
+  {
+   "number": 1699,
+   "caption": "Off the post and in",
+   "labels": [
+    "off the post",
+    "straight, goal"
+   ],
+   "key": 286
+  },
+  {
+   "number": 1109,
+   "caption": "Off the post and in",
+   "labels": [
+    "off the post",
+    "go wide, goal"
+   ],
+   "key": 371
+  },
+  {
+   "number": 112,
+   "caption": "off the post",
+   "labels": [
+    "off the post",
+    "go wide, goal"
+   ],
+   "key": 339
+  }
+ ]
+}

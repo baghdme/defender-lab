@@ -5,6 +5,11 @@ reinforcement learning. A game designer changes **how** the defender plays (tigh
 aggressive, or patient and standing off) with sliders, **without retraining**. A suite of
 test scenarios measures that each slider really moves the behaviour it promises.
 
+![A cut inside and a goal, a slide tackle that wins the ball, a shot off the post and in](docs/media/hero.gif)
+
+*The engine so far (v0.1): the scripted attacker against a hand-written defender bot.
+The RL defender comes next. [Watch 60 s of attacks](docs/media/demo.mp4).*
+
 ![Build progress](docs/progress.svg)
 
 ## Why
@@ -53,7 +58,7 @@ Details: [spec](docs/SPEC.md) · [decisions and reasons](docs/DECISIONS.md)
 | P3 | Dribbling and tackling | ✅ Done |
 | P4 | Playable 1v1 | ✅ Done |
 | P5 | Headless and replay | ✅ Done |
-| M1 | Engine v1 | ⬜ Not started |
+| M1 | Engine v1 | ✅ Done |
 | P6 | Baseline RL defender | ⬜ Not started |
 | P7 | Style sliders | ⬜ Not started |
 | P8 | Test scenarios | ⬜ Not started |
@@ -69,12 +74,14 @@ Requires Python 3.13.
 ```
 python -m venv .venv
 .venv\Scripts\activate            # Windows; on macOS or Linux: source .venv/bin/activate
-pip install -e ".[dev,app]"
+pip install -e ".[dev,app]"            # add ,clips to render clips
 
 python -m app.play                # play: defend 20 attacks (arrows/WASD, Shift, Space, P, R)
 python -m app.play --demo         # the physics demo scenes (add --slow for a weak computer)
 python -m tools.run --defender presses --attacks 1000 --cores 8   # headless, with a bot defending
 python -m app.play --replay replays\<file>.json --attack 3     # watch a recorded session again
+python -m tools.highlights --attacks 2000   # find highlight moments, write clips\picks.json
+python -m tools.clip --picks docs\media\picks.json --numbers 1153,201,1699 --gif docs\media\hero.gif
 pytest                            # the tests
 python tools/progress.py          # redraw the progress picture and the roadmap table
 ```
