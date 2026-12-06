@@ -61,12 +61,15 @@ def _steered(
     """A player with this step's velocity, not yet moved.
 
     Pass `ball` for the player in possession: dribble assist makes them run toward the
-    ball, as fast as their wish says, while their wish's direction is kept for touches.
+    ball, at full speed while it is beyond reach and as fast as their wish says once it
+    is within reach. Their wish's direction and length are kept for touches.
     `speed_factor` scales max speed (below 1 while recovering from a missed tackle).
     """
     if ball is not None:
-        to_ball = (ball.pos - body.pos).normalized()
-        intent = dataclasses.replace(intent, move=to_ball * intent.move.clamped(1.0).length())
+        offset = ball.pos - body.pos
+        chasing = offset.length() > config.reach
+        length = 1.0 if chasing else intent.move.clamped(1.0).length()
+        intent = dataclasses.replace(intent, move=offset.normalized() * length)
     max_speed = config.player_max_speed * speed_factor
     return dataclasses.replace(body, vel=_steer_player(body.vel, intent, config, max_speed))
 
@@ -130,7 +133,8 @@ def step(
     Order within one update (docs/SPEC.md, P2 and P3):
 
     1. Players' velocities move toward their wishes. The player in possession runs to
-       the ball instead (dribble assist); a recovering defender is limited to 30% speed.
+       the ball instead (dribble assist): flat out while it is beyond reach, at the wished
+       speed once it is within reach. A recovering defender is limited to 30% speed.
     2. Tackle: if the defender wishes to, is not recovering and the attacker has the
        ball, one roll decides it (`attempt_tackle`): won (the ball is poked to the
        defender), poked loose (it squirts sideways and nobody can trap it for 0.3 s),

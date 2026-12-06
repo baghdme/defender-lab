@@ -42,6 +42,12 @@ class Config:
             touch, in degrees.
         touch_strength_error: Typical (standard deviation) strength error of a dribble
             touch, as a share of the planned speed.
+        touch_max_change: The most a dribble touch can change the ball's velocity away
+            from the player's own velocity, in metres per second. A touch is a push of
+            limited strength: at a sprint it turns the ball over several touches.
+        heavy_touch_chance: When a touch asks for more change than `touch_max_change`
+            (a sharp turn at speed), the chance that it comes out heavy: the full change
+            at once, which usually loses the ball.
         keep_range: A player keeps possession while the ball stays within this distance
             of their centre, in metres.
         control_speed_limit: A loose ball moving faster than this relative to a player,
@@ -98,6 +104,8 @@ class Config:
     touch_speed_factor: float = 1.15
     touch_direction_error: float = 3.0
     touch_strength_error: float = 0.08
+    touch_max_change: float = 4.0
+    heavy_touch_chance: float = 0.05
     keep_range: float = 2.5
     control_speed_limit: float = 12.0
     tackle_reach: float = 1.2

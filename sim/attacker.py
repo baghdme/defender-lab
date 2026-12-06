@@ -29,8 +29,8 @@ FINISH_TARGET = Vec2(0.0, 6.0)
 itself let the ball, a metre or so ahead at a sprint, roll over the line before a shot.
 The shooting rule always fires by 10 m, before this point is reached."""
 CUT_SPEED = 0.6
-"""Share of top speed during a cut or a turn back: a sharp change of direction at a full
-sprint makes heavy touches that lose the ball, so it slows down to turn, as players do."""
+"""Share of top speed during a cut or a turn back: it slows down to turn, as players do,
+which makes the turn tighter."""
 CUT_LANE_Y = 8.0
 """How far out the cut-inside lane point is, in metres."""
 CORNER_X = 2.8
