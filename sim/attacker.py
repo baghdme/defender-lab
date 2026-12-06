@@ -23,6 +23,12 @@ MOVES = ("straight", "cut inside", "go wide", "stop and turn")
 """The four moves, picked with equal chance."""
 
 GOAL_CENTRE = Vec2(0.0, 0.0)
+FINISH_TARGET = Vec2(0.0, 6.0)
+"""Where "at goal" heads: 6 m in front of the middle of the goal. Aiming at the goal line
+itself let the ball, a metre or so ahead at a sprint, roll over the line before a shot.
+The shooting rule always fires by 10 m, before this point is reached."""
+CUT_LANE_Y = 8.0
+"""How far out the cut-inside lane point is, in metres."""
 CORNER_X = 2.8
 """Shots aim at this far from the middle of the goal, on the side away from the defender."""
 SHOOT_RANGE = 18.0
@@ -38,10 +44,13 @@ CHASE_SPEED_LIMIT = 10.0
 CUT_TIME = 1.0
 WIDE_TIME = 1.0
 STOP_TIME = 0.3
-TURN_TIME = 1.0
+TURN_TIME = 0.7
 """How long each part of a move's action lasts, in seconds."""
-WIDE_RUN = Vec2(1.0, -0.3)
-"""Direction of the run round the outside, for the right side (mirrored for the left)."""
+WIDE_RUN = Vec2(1.0, 0.0)
+"""Direction of the run round the outside, for the right side (mirrored for the left):
+across the pitch, never toward the goal line."""
+TURN_BACK = math.radians(45)
+"""Stop and turn goes back up the pitch turned this far toward its side, not straight back."""
 WIDE_TARGET_Y = 14.0
 """How far up the pitch the go-wide target point is, in metres."""
 ARRIVED = 2.0
@@ -149,16 +158,16 @@ def _shot(state: State) -> Shoot | None:
 def _approach_target(plan: AttackPlan) -> Vec2:
     """Where the move heads before its trigger."""
     if plan.move == "cut inside":
-        return Vec2(plan.side * plan.lane, 0.0)
+        return Vec2(plan.side * plan.lane, CUT_LANE_Y)
     if plan.move == "go wide":
         return Vec2(plan.side * plan.wide_x, WIDE_TARGET_Y)
-    return GOAL_CENTRE
+    return FINISH_TARGET
 
 
 def _action_wish(plan: AttackPlan, ticks: int, attacker: Body, config: Config) -> Vec2 | None:
     """The wish during the move's action, or None once the action is over."""
     seconds = ticks * config.dt
-    to_goal = (GOAL_CENTRE - attacker.pos).normalized()
+    to_goal = (FINISH_TARGET - attacker.pos).normalized()
     if plan.move == "cut inside":
         if seconds >= CUT_TIME:
             return None
@@ -171,7 +180,7 @@ def _action_wish(plan: AttackPlan, ticks: int, attacker: Body, config: Config) -
         if seconds < STOP_TIME:
             return Vec2(0.0, 0.0)
         if seconds < STOP_TIME + TURN_TIME:
-            return to_goal * -1.0
+            return (to_goal * -1.0).rotated(-plan.side * TURN_BACK)
         return None
     return None
 
@@ -206,7 +215,7 @@ def attacker_intent(
         if wish is None:
             memory = AttackerMemory(phase="finish", ticks=0)
     if wish is None:
-        target = _approach_target(plan) if memory.phase == "approach" else GOAL_CENTRE
+        target = _approach_target(plan) if memory.phase == "approach" else FINISH_TARGET
         wish = (target - state.attacker.pos).normalized()
 
     next_memory = AttackerMemory(phase=memory.phase, ticks=memory.ticks + 1)
