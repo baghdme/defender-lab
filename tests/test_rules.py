@@ -226,3 +226,22 @@ def test_a_wide_shot_counts_only_if_the_defender_contested_it(
 ) -> None:
     """Over the goal line off the attacker after an uncontested shot: nobody wins."""
     assert attack_outcome(history) == outcome
+
+
+@pytest.mark.parametrize(
+    ("history", "outcome"),
+    [
+        ((Shot(1, contested=False), Out(60, "touchline", "attacker")), Outcome("nobody", "missed")),
+        ((Shot(1, contested=False), Out(60, "far edge", "attacker")), Outcome("nobody", "missed")),
+        ((Shot(1, contested=False), Out(200, "touchline", "attacker")), Outcome("defender", "out")),
+        ((Shot(1, contested=True), Out(60, "touchline", "attacker")), Outcome("defender", "out")),
+    ],
+    ids=["off the post, over the touchline", "over the far edge", "2 s later", "contested"],
+)
+def test_an_uncontested_shot_going_out_anywhere_soon_after_is_a_missed_chance(
+    history: tuple, outcome: Outcome
+) -> None:
+    """Found by Mohamad: beaten, the shot hit a post and rolled out over a touchline, and
+    it counted as defended. Within 2 s of an uncontested shot, out anywhere off the
+    attacker is a missed chance; a defender touch in between makes it the defender's."""
+    assert attack_outcome(history) == outcome
