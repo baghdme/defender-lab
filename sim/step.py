@@ -12,7 +12,7 @@ from sim.goal import crossed_goal_line
 from sim.shoot import shoot_ball
 from sim.state import Body, Intent, Intents, State
 from sim.sweep import obstacles, sweep_ball
-from sim.tackle import attempt_tackle
+from sim.tackle import attempt_tackle, loose_chance, tackle_chance
 from sim.vec2 import Vec2
 
 
@@ -77,8 +77,13 @@ def _ball_in_area(ball: Body, config: Config) -> bool:
     return abs(x) <= config.pitch_width / 2 and 0 <= y <= config.pitch_depth
 
 
-def _can_control(ball: Body, player: Body, config: Config) -> bool:
-    """True if a loose ball is within reach, slow enough and not moving away."""
+def _can_control(ball: Body, player: Body, config: Config, scramble: int = 0) -> bool:
+    """True if a loose ball is within reach, slow enough and not moving away.
+
+    Never while `scramble` is above 0: a ball just poked loose cannot be trapped yet.
+    """
+    if scramble > 0:
+        return False
     within_reach = (ball.pos - player.pos).length() <= config.reach
     slow_enough = (ball.vel - player.vel).length() < config.control_speed_limit
     return within_reach and slow_enough and not moving_away(ball, player)
@@ -102,7 +107,7 @@ def _update_possession(state: State, rng: np.random.Generator, config: Config) -
     candidates = [
         (name, (state.ball.pos - getattr(state, name).pos).length())
         for name in ("attacker", "defender")
-        if _can_control(state.ball, getattr(state, name), config)
+        if _can_control(state.ball, getattr(state, name), config, state.scramble)
     ]
     if not candidates:
         return state
@@ -127,8 +132,9 @@ def step(
     1. Players' velocities move toward their wishes. The player in possession runs to
        the ball instead (dribble assist); a recovering defender is limited to 30% speed.
     2. Tackle: if the defender wishes to, is not recovering and the attacker has the
-       ball, one roll decides it (`attempt_tackle`). A win pokes the ball loose toward
-       the defender; a miss starts the recovery. A `Tackle` event is returned.
+       ball, one roll decides it (`attempt_tackle`): won (the ball is poked to the
+       defender), poked loose (it squirts sideways and nobody can trap it for 0.3 s),
+       or missed (the recovery starts). A `Tackle` event is returned.
     3. Shot: if the attacker wishes to shoot and has the ball within reach, it leaves
        toward the target with a random error (`shoot_ball`), becomes loose, and a
        `Shot` event is returned. Otherwise the player in possession gives the ball a
@@ -173,14 +179,21 @@ def step(
     ball = state.ball
     events: list[Event] = []
     recovery = max(0, state.recovery - 1)
+    scramble = state.scramble
 
     if intents.defender.tackle and not recovering and owns == "attacker":
-        won, ball = attempt_tackle(ball, attacker, defender, rng, config)
-        events.append(Tackle(tick=tick, success=won))
-        if won:
-            owns = None
-        else:
+        chances = (
+            tackle_chance(ball, attacker, defender, config),
+            loose_chance(ball, attacker, defender, config),
+        )
+        outcome, ball = attempt_tackle(ball, attacker, defender, rng, config)
+        events.append(Tackle(tick, outcome, *chances))
+        if outcome == "missed":
             recovery = round(config.recovery_time / config.dt)
+        else:
+            owns = None
+        if outcome == "loose":
+            scramble = round(config.scramble_time / config.dt)
 
     shoot = intents.attacker.shoot
     at_feet = (ball.pos - attacker.pos).length() <= config.reach
@@ -198,7 +211,9 @@ def step(
     if owns is not None:
         passes_through: tuple[str, ...] = (owns,)
     else:
-        passes_through = tuple(name for name, p in players if _can_control(ball, p, config))
+        passes_through = tuple(
+            name for name, p in players if _can_control(ball, p, config, scramble)
+        )
     things = obstacles(attacker, defender, post_positions(config), config, passes_through)
     swept = sweep_ball(ball, things, config.dt)
 
@@ -210,6 +225,7 @@ def step(
         defender=defender.moved(config.dt),
         possession=owns,
         recovery=recovery,
+        scramble=max(0, scramble - 1),
     )
     contacts = find_contacts(moved, config, ball_ignores=passes_through)
     new_state = resolve_contacts(moved, contacts, config)

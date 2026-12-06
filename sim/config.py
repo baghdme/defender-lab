@@ -60,6 +60,13 @@ class Config:
         recovery_time: How long the defender is off balance after a missed tackle, in
             seconds.
         recovery_speed_factor: Share of max speed while recovering.
+        loose_share: Of the chance a tackle does not win, the share that still pokes
+            the ball loose, before scaling by the distance factor.
+        loose_speed: Speed of a ball poked loose, in metres per second.
+        loose_spread: A ball poked loose goes sideways to the line between the players,
+            turned by up to this many degrees either way.
+        scramble_time: After a ball is poked loose, nobody can trap it for this long, in
+            seconds.
         shot_speed_min: Ball speed of a shot at power 0, in metres per second.
         shot_speed_max: Ball speed of a shot at power 1, in metres per second.
         shot_error_base: Typical direction error of any shot, in degrees.
@@ -102,6 +109,10 @@ class Config:
     poke_speed: float = 6.0
     recovery_time: float = 0.6
     recovery_speed_factor: float = 0.3
+    loose_share: float = 0.5
+    loose_speed: float = 5.0
+    loose_spread: float = 15.0
+    scramble_time: float = 0.3
     shot_speed_min: float = 15.0
     shot_speed_max: float = 30.0
     shot_error_base: float = 4.0
