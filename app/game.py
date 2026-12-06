@@ -26,11 +26,9 @@ from app.controls import PressLatch
 from app.interpolate import interpolate
 from app.play import (
     FRAME_CAP,
-    LUNGE_TICKS,
     SLOW_FRAME_DELAY,
     WINDOW_SIZE,
     draw_banner,
-    draw_lunge,
     keyboard_move,
     overlay_lines,
     plan_text,
@@ -38,6 +36,7 @@ from app.play import (
 from app.playlog import PlayLog, describe
 from app.render import draw_frame
 from app.session import SessionScore
+from app.sprites import Animator
 from app.timestep import advance
 from app.view import View
 from sim.attack import attack_setup, step_rng
@@ -48,7 +47,6 @@ from sim.replay import Recording, save_recording
 from sim.rules import Outcome, attack_outcome
 from sim.state import Intent, Intents, State, state_hash
 from sim.step import step
-from sim.vec2 import Vec2
 
 READY_TICKS = 60
 """How long the opening positions are shown before an attack starts, in updates (1 s)."""
@@ -135,7 +133,7 @@ def run_game(seed: int, slow: bool) -> None:
     phase, phase_ticks = "ready", READY_TICKS
     outcome: Outcome | None = None
     paused = show_overlay = False
-    lunge_until, lunge_toward, lunge_outcome = 0, Vec2(0, 0), "missed"
+    animator = Animator()
     last_goal = last_tackle = None
     last_shot = "none"
     total_steps = 0
@@ -175,6 +173,7 @@ def run_game(seed: int, slow: bool) -> None:
         last = now
         accumulator = frame.accumulator
 
+        shown_seconds = 0.0
         for _ in range(0 if paused else frame.steps):
             prev = curr
             if phase != "play":
@@ -202,6 +201,8 @@ def run_game(seed: int, slow: bool) -> None:
             intents = Intents(attacker=attacker, defender=player)
             recording.add_step(intents)
             curr, events = step(curr, intents, rng, config)
+            animator.on_events(prev, events)
+            shown_seconds += config.dt
             total_steps += 1
             log.write(describe(prev, curr, events, config))
             for event in events:
@@ -212,9 +213,6 @@ def run_game(seed: int, slow: bool) -> None:
                     last_shot = f"{out:.1f} m out, {speed:.1f} m/s"
                 elif isinstance(event, Tackle):
                     last_tackle = event
-                    lunge_until = total_steps + LUNGE_TICKS
-                    lunge_toward = prev.ball.pos - prev.defender.pos
-                    lunge_outcome = event.outcome
             attack_events.extend(events)
             outcome = attack_outcome(attack_events)
             if outcome is not None:
@@ -234,9 +232,8 @@ def run_game(seed: int, slow: bool) -> None:
             )
             lines.append(plan_text(score.attack_number, plan))
             lines.append(f"last shot {last_shot}")
-        draw_frame(screen, view, config, shown, font, lines)
-        if total_steps < lunge_until:
-            draw_lunge(screen, view, shown, lunge_toward, lunge_outcome, config)
+        animator.update(shown, shown_seconds)
+        draw_frame(screen, view, config, shown, font, lines, animator=animator)
         draw_text_centre(screen, board_font, score.scoreboard(), 6)
         if phase == "summary":
             draw_summary(screen, board_font, score.summary())
