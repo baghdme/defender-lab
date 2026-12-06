@@ -5,6 +5,7 @@ so later shapes cover earlier ones.
 """
 
 import math
+from typing import TYPE_CHECKING
 
 import pygame
 
@@ -12,6 +13,9 @@ from app.view import View
 from sim.config import Config
 from sim.state import Body, State
 from sim.vec2 import Vec2
+
+if TYPE_CHECKING:
+    from app.sprites import Animator
 
 Colour = tuple[int, int, int]
 
@@ -164,11 +168,21 @@ def draw_frame(
     state: State,
     font: pygame.font.Font,
     overlay_lines: list[str] | None,
+    animator: "Animator | None" = None,
 ) -> None:
-    """Draw a whole frame: pitch, players, ball, then the overlay if given."""
+    """Draw a whole frame: pitch, players, ball, then the overlay if given.
+
+    With an `animator` the players are drawn as animated footballers (app/sprites.py);
+    without one, as plain circles.
+    """
     draw_pitch(surface, view, config)
-    draw_body(surface, view, state.attacker, ATTACKER_COLOUR)
-    draw_body(surface, view, state.defender, DEFENDER_COLOUR)
+    if animator is None:
+        draw_body(surface, view, state.attacker, ATTACKER_COLOUR)
+        draw_body(surface, view, state.defender, DEFENDER_COLOUR)
+    else:
+        from app.sprites import draw_players  # imported here: sprites uses this module's view
+
+        draw_players(surface, view, state, animator, ATTACKER_COLOUR, DEFENDER_COLOUR)
     draw_body(surface, view, state.ball, BALL_COLOUR, MIN_BALL_RADIUS_PX)
     if overlay_lines:
         draw_overlay(surface, font, overlay_lines)
