@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from sim.attacker import (
+    FINISH_TARGET,
     MOVES,
     AttackerMemory,
     AttackPlan,
@@ -103,13 +104,14 @@ FAR = body(0, 40)  # a defender too far away to trigger anything (and off the sh
 
 
 def test_before_the_trigger_each_move_heads_for_its_target() -> None:
-    """Straight and stop-and-turn head at goal; cut inside at its lane; go wide out wide."""
+    """Straight and stop-and-turn head 6 m in front of goal; cut inside for its lane point
+    8 m out; go wide out wide."""
     attacker = body(0, 30)
     state = with_ball(attacker, FAR)
     targets = {
-        "straight": GOAL,
-        "stop and turn": GOAL,
-        "cut inside": Vec2(3.5, 0),
+        "straight": FINISH_TARGET,
+        "stop and turn": FINISH_TARGET,
+        "cut inside": Vec2(3.5, 8),
         "go wide": Vec2(15, 14),
     }
     for move, target in targets.items():
@@ -132,7 +134,7 @@ def test_cut_inside_turns_toward_the_middle() -> None:
     attacker = body(6, 25)
     state = with_ball(attacker, body(6.5, 22.5))
     intent, memory = attacker_intent(plan("cut inside", side=1.0), AttackerMemory(), state, CONFIG)
-    to_goal = GOAL - attacker.pos
+    to_goal = FINISH_TARGET - attacker.pos
     assert memory.phase == "action"
     assert angle_between(intent.move, to_goal) == pytest.approx(65, abs=1e-6)
     assert intent.move.x < to_goal.normalized().x  # turned toward the middle
@@ -147,7 +149,7 @@ def test_go_wide_keeps_going_round_the_outside() -> None:
 
 
 def test_stop_and_turn_stops_then_turns_back() -> None:
-    """On the trigger it stops for 0.3 s, then wishes away from goal."""
+    """On the trigger it stops for 0.3 s, then wishes back up the pitch, toward its side."""
     state = with_ball(body(0, 25), body(0.5, 22.5))
     memory = AttackerMemory()
     stop_steps = round(0.3 / CONFIG.dt)
@@ -156,7 +158,8 @@ def test_stop_and_turn_stops_then_turns_back() -> None:
         intent, memory = attacker_intent(plan("stop and turn"), memory, state, CONFIG)
         wishes.append(intent.move)
     assert all(w.length() == 0 for w in wishes[:stop_steps])
-    assert wishes[-1].y > 0.9  # back up the pitch, away from goal
+    assert wishes[-1].y > 0.6  # back up the pitch, away from goal
+    assert wishes[-1].x > 0.6  # turned toward its side (the right)
 
 
 def test_after_the_action_it_goes_at_goal() -> None:
@@ -167,7 +170,7 @@ def test_after_the_action_it_goes_at_goal() -> None:
     for _ in range(round(1.5 / CONFIG.dt)):
         intent, memory = attacker_intent(plan("cut inside"), memory, state, CONFIG)
     assert memory.phase == "finish"
-    assert angle_between(intent.move, GOAL - attacker.pos) == pytest.approx(0, abs=1e-6)
+    assert angle_between(intent.move, FINISH_TARGET - attacker.pos) == pytest.approx(0, abs=1e-6)
 
 
 # --- Shooting ----------------------------------------------------------------------------
@@ -239,4 +242,4 @@ def test_reaching_the_approach_target_without_a_trigger_goes_at_goal() -> None:
     state = with_ball(attacker, FAR)
     intent, memory = attacker_intent(plan("go wide"), AttackerMemory(), state, CONFIG)
     assert memory.phase == "finish"
-    assert angle_between(intent.move, GOAL - attacker.pos) == pytest.approx(0, abs=1e-6)
+    assert angle_between(intent.move, FINISH_TARGET - attacker.pos) == pytest.approx(0, abs=1e-6)
