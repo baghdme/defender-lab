@@ -11,6 +11,11 @@ from sim.events import Events, Goal, Shot, Tackle
 from sim.state import State
 
 LOG_PATH = Path("logs") / "play.txt"
+DEFLECTION_CHANGE = 4.0
+"""A change of the ball's velocity bigger than this in one update, in metres per second,
+next to a player who does not have the ball, is logged as a deflection off them."""
+DEFLECTION_NEAR = 1.0
+"""How close that player's centre must be to the ball, in metres."""
 
 
 def _when(state: State, config: Config) -> str:
@@ -23,7 +28,9 @@ def describe(before: State, after: State, events: Events, config: Config) -> lis
 
     Shots give the shooter's distance from the middle of the goal and the ball's speed
     just after; tackles give their outcome and chances; a change of possession says who
-    had the ball before and after, and how far it was from the player who lost it.
+    had the ball before and after, and how far it was from the player who lost it. A
+    sudden change of the ball's velocity next to a player who does not have it, with no
+    shot or tackle, is a deflection off that player (a body bump).
     """
     when = _when(after, config)
     lines = []
@@ -37,6 +44,16 @@ def describe(before: State, after: State, events: Events, config: Config) -> lis
             lines.append(f"{when}  TACKLE {event.outcome} ({chances})")
         elif isinstance(event, Goal):
             lines.append(f"{when}  GOAL")
+    kicked = any(isinstance(e, (Shot, Tackle)) for e in events)
+    trapped = before.possession is None and after.possession is not None
+    change = (after.ball.vel - before.ball.vel).length()
+    if not kicked and not trapped and change > DEFLECTION_CHANGE:
+        for name in ("attacker", "defender"):
+            player = getattr(after, name)
+            near = (after.ball.pos - player.pos).length() <= DEFLECTION_NEAR
+            if name != before.possession and near:
+                speeds = f"{before.ball.vel.length():.1f} -> {after.ball.vel.length():.1f} m/s"
+                lines.append(f"{when}  ball deflected off the {name}, {speeds}")
     if after.possession != before.possession:
         old = before.possession or "loose"
         new = after.possession or "loose"
