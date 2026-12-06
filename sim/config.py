@@ -73,6 +73,10 @@ class Config:
             turned by up to this many degrees either way.
         scramble_time: After a ball is poked loose, nobody can trap it for this long, in
             seconds.
+        attack_time_limit: How long an attack may last before the defender wins it on
+            time, in seconds. 20 s for playing; training uses its own config.
+        run_off: How far past each line of the area players may go before they are
+            stopped, in metres. The ball is out as soon as it crosses a line.
         shot_speed_min: Ball speed of a shot at power 0, in metres per second.
         shot_speed_max: Ball speed of a shot at power 1, in metres per second.
         shot_error_base: Typical direction error of any shot, in degrees.
@@ -121,6 +125,8 @@ class Config:
     loose_speed: float = 5.0
     loose_spread: float = 15.0
     scramble_time: float = 0.3
+    attack_time_limit: float = 20.0
+    run_off: float = 2.0
     shot_speed_min: float = 15.0
     shot_speed_max: float = 30.0
     shot_error_base: float = 4.0
