@@ -263,6 +263,8 @@ the attacker can shoot; and the game always knows whose ball it is.
 |---|---|---|
 | Reach | 0.7 m | Ball centre within this distance of a player's centre is at their feet |
 | Touch speed factor | 1.15 | A dribble touch sends the ball 15% faster than the player is running |
+| Touch max change | 4 m/s | The most one touch can change the ball's velocity away from the player's own. Added in P4. |
+| Heavy touch chance | 5% | When a touch asks for more than that (a sharp turn at speed), the chance it comes out heavy: the full change at once. Added in P4. |
 | Touch direction error | 3° | Typical (standard deviation) direction error of a touch |
 | Touch strength error | 8% | Typical strength error of a touch |
 | Tackle reach | 1.2 m | Ball further than this from the defender: the tackle always misses |
@@ -300,8 +302,9 @@ The random generator is used here for the first time. It is only ever read insid
 
 1. **Players' velocities move toward the wish**, as in P2. While the defender is
    recovering, their max speed is 30% of normal. **Dribble assist:** the player in
-   possession runs toward the ball instead. Their target direction is the line to the
-   ball, at the length of their wish × max speed; the direction of `move` says where
+   possession runs toward the ball instead: at full speed while the ball is beyond
+   reach, at the length of their wish × max speed once it is within reach (the
+   catch-up was added in P4). The direction and length of `move` say where and how fast
    their touches send the ball.
 2. **Tackle.** If the defender wishes to tackle, is not recovering, and the attacker has
    the ball:
@@ -329,8 +332,14 @@ The random generator is used here for the first time. It is only ever read insid
    `Shot` event is returned.
 4. **Dribble touch.** If a player has the ball, it is within reach, they wish to move,
    and the ball is not moving away from them along the line from player to ball: the
-   ball's velocity becomes the wish direction turned by `bell-curve number × 3°`, at the
-   player's speed × 1.15 × (1 + bell-curve number × 8%).
+   planned ball velocity is the wish direction turned by `bell-curve number × 3°`, at
+   1.15 × (1 + bell-curve number × 8%) × the player's speed (or the wished speed, if
+   lower). **Since P4 a touch is a push of limited strength:** the ball gets the
+   player's velocity plus the difference to the planned velocity, capped at 4 m/s.
+   Running straight the ball still leaves 15% faster than the player; in a sharp turn at
+   speed it comes round over several touches. When the cap would apply, one even number
+   is drawn: with 5% chance the touch is heavy and nothing is capped, which usually
+   loses the ball.
 5. **The ball slows down**, as in P2.
 6. **Players move**, as in P2.
 7. **The ball travels its whole path**, as in P2, except that the player in possession is
@@ -369,8 +378,9 @@ Events come back in the order they happened: `Tackle`, then `Shot`, then `Goal`.
 
 - [x] Dribbling at full speed for 10 s (straight, then a gentle bend), the attacker is
   in control at the end in at least 95% of seeded runs.
-- [x] Sprinting through a tight bend leaves the ball loose some of the time: speed costs
-  control.
+- [x] Sprinting through a tight bend usually keeps the ball but sometimes loses it to a
+  heavy touch (about 1 run in 10): speed costs control. (Until P4: lost often; with
+  every touch at full strength the attacker lost the ball about once per attack.)
 - [x] Running at 8 m/s keeps the ball further ahead, on average, than running at 4 m/s.
 - [x] Over 10,000 touches the measured direction and strength errors match 3° and 8%.
 - [x] Measured tackle success at several distances and angles matches the formula within
@@ -453,6 +463,32 @@ At the start of each attack it picks, by dice roll:
 the goal is clear of the defender or the defender is within 1.5 m; within 10 m it always
 shoots. It aims at the corner further from the defender, at full power.
 
+**Details found while building it (T4.2),** from 800 headless attacks:
+
+- "At goal" means toward a point 6 m in front of the middle of the goal, and the
+  cut-inside lane point is 8 m out. Aiming at the goal line itself let the ball, a metre
+  or so ahead at a sprint, roll over the line before a shot.
+- The attacker slows to 60% of top speed to cut or turn back, which makes the turn
+  tighter.
+- The wide run goes straight across the pitch and ends 26 m from the middle; stop and
+  turn turns back mostly sideways (70°) for 0.7 s. Both keep the ball off the lines.
+- A move that reaches its target without being triggered goes at goal from there.
+- After winning the ball back it settles for 1 s (keeps dribbling) before the shooting
+  rule applies, except within 10 m. Found by Mohamad: right after a poke the defender
+  was always within 1.5 m, so it always shot at once.
+- It only shoots when the goal looks at least 15° wide from the ball (the angle between
+  the lines to the two posts), even within 10 m; from a tighter angle it keeps dribbling
+  toward the middle. Found by Mohamad: from out wide near the goal line it shot at a
+  goal that looked tiny.
+
+**Ball control, measured (400 attacks each).** Mohamad saw "weak shots" that were the
+attacker losing the ball on its own: about once per attack against a defender who
+jockeys goal-side. Two causes: every touch had full strength in any direction, so a
+sharp turn at a sprint sent the ball off where he could not follow; and he slowed down
+for a move while the ball was still out of reach. Fixed with the limited-strength touch
+and the catch-up above (P3 rules). Own losses per attack, before → after: jockeying
+defender 1.07 → 0.32, still 0.72 → 0.10, pressing 0.50 → 0.13.
+
 ### How an attack starts
 
 Seeded, inside these ranges, so every attack is a fair 1v1:
@@ -470,7 +506,7 @@ Seeded, inside these ranges, so every attack is a fair 1v1:
 | Goal | attacker wins |
 | Ball won: the defender gains possession | defender wins, at once |
 | Ball goes out off the attacker (including a shot going wide) | defender wins |
-| Ball goes out off the defender | nobody wins |
+| Ball goes out off the defender | defender wins: in a 1v1 with no keeper, putting it out stops the attack |
 | Time limit reached | defender wins |
 
 - **Out** is the ball's centre crossing a line of the area (not between the posts, which
@@ -514,14 +550,14 @@ On screen during play: attack number out of 20, defended, conceded, neutral.
 - [x] One Space press gives exactly one tackle, whether its frame runs 0, 1 or 3 steps;
   holding Space does not tackle again.
 - [x] Shift halves the defender's top speed.
-- [ ] Over 1,000 seeded attacks all four moves and both sides appear, and the same seed
+- [x] Over 1,000 seeded attacks all four moves and both sides appear, and the same seed
   gives the same attack.
-- [ ] Every start is inside the ranges, with the defender goal-side.
+- [x] Every start is inside the ranges, with the defender goal-side.
 - [ ] Each ending gives the right winner, and bounces off players count as last touches.
 - [ ] Players can go up to 2 m past a line and no further; the ball is out at the line.
 - [ ] The time limit comes from the config.
 - [ ] A session counts 20 attacks and the summary adds up.
-- [ ] By eye: the attacker's moves look varied.
+- [x] By eye: the attacker's moves look varied. (Mohamad: "stronger now but still beatable".)
 - [ ] By playing: a friend defends 20 attacks without help. The score is recorded.
 
 ### Not in P4
@@ -531,6 +567,12 @@ To consider later:
 - A gamepad (analog stick), alongside the keyboard.
 - Playing as the attacker against the RL defender.
 - Play on after the ball is won, until the defender clears it (needs a clearance action).
+- Corners: out off the defender over the goal line (a corner in real football) counted
+  as neutral instead of a defender win.
+- Attacker difficulty levels (Easy / Normal / Hard): named sets of the attacker's skill
+  numbers (heavy-touch chance, touch and shot errors, speed, trigger distance), after
+  T4.3 so each level can be measured by the share of attacks defended. Also useful as a
+  training curriculum for the RL defender.
 - A real slide tackle as a second, riskier tackle: longer reach, the body slides, longer
   on the ground after a miss. To decide with the RL defender's actions (P6).
 

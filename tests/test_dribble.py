@@ -139,14 +139,69 @@ def test_attacker_keeps_the_ball_at_full_speed_in_95_percent_of_runs() -> None:
     assert all(top == pytest.approx(CONFIG.player_max_speed) for _, _, top in runs)
 
 
-def test_tight_turn_at_full_sprint_costs_control() -> None:
-    """Sprinting through a tight bend leaves the ball loose some of the time.
+def test_tight_turn_at_full_sprint_usually_holds_but_sometimes_loses_the_ball() -> None:
+    """Speed costs control: a tight bend at a sprint keeps the ball in most runs, but a
+    heavy touch loses it now and then (about 1 run in 10).
 
-    Speed costs control: the ball runs straight on while the player turns. This stops a
-    future change from silently making dribblers perfect.
+    Replaces "loses it often" (P3): with every touch at full strength the attacker lost
+    the ball around once per attack, which looked like weak shots. Now a touch is a push
+    of limited strength, and only a small chance of a heavy touch remains in sharp turns.
     """
-    runs = [full_speed_dribble(seed, turn_rate=0.6) for seed in range(1, 11)]
-    assert np.mean([loose for _, loose, _ in runs]) > 0.02
+    runs = [full_speed_dribble(seed, turn_rate=0.6) for seed in range(1, 41)]
+    lost = sum(not kept for kept, _, _ in runs)
+    assert 1 <= lost <= 8
+
+
+class ChosenRng:
+    """Stands in for the random generator: both bell-curve numbers 0, the even one chosen."""
+
+    def __init__(self, uniform: float) -> None:
+        self.uniform = uniform
+
+    def normal(self) -> float:
+        return 0.0
+
+    def random(self) -> float:
+        return self.uniform
+
+
+def test_a_touch_is_a_push_of_limited_strength() -> None:
+    """Sprinting along x and asking for a right-angle turn: the ball's velocity changes by
+    at most 4 m/s away from the player's own, so it comes round over several touches."""
+    player = body(0, 10, vx=8)
+    new = touch(ball(0.5, 10, vx=5), player, Vec2(0, 1), ChosenRng(0.99), CONFIG)  # type: ignore[arg-type]
+    assert new is not None
+    assert (new.vel - player.vel).length() == pytest.approx(CONFIG.touch_max_change)
+    assert new.vel.x > 5  # still mostly carried along by the run
+
+
+def test_a_sharp_turn_at_speed_sometimes_gives_a_heavy_touch() -> None:
+    """With the small chance coming up, the limit does not apply: the full turn at once."""
+    player = body(0, 10, vx=8)
+    new = touch(ball(0.5, 10, vx=5), player, Vec2(0, 1), ChosenRng(0.0), CONFIG)  # type: ignore[arg-type]
+    assert new is not None
+    assert new.vel.x == pytest.approx(0, abs=1e-9)
+    assert new.vel.y == pytest.approx(8 * 1.15)
+
+
+def test_a_slower_wish_gives_a_softer_touch() -> None:
+    """Running at 8 m/s but wishing half speed: the touch plans 4 m/s × 1.15, not 8."""
+    player = body(0, 10, vx=8)
+    new = touch(ball(0.5, 10, vx=5), player, Vec2(0.5, 0), ChosenRng(0.99), CONFIG)  # type: ignore[arg-type]
+    assert new is not None
+    assert new.vel.x == pytest.approx(4 * 1.15)
+
+
+def test_dribbler_sprints_to_catch_a_ball_out_of_reach() -> None:
+    """Even wishing to stand still, the player with the ball runs to it while it is out of
+    reach; within reach, a zero wish leaves him standing."""
+    rng = np.random.default_rng(0)
+    away = State(0, ball(1.5, 10), body(0, 10), body(20, 30), possession="attacker")
+    new, _ = step(away, attacker_wants(Vec2(0, 0)), rng, CONFIG)
+    assert new.attacker.vel.x > 0
+    at_feet = State(0, ball(0.5, 10), body(0, 10), body(20, 30), possession="attacker")
+    new, _ = step(at_feet, attacker_wants(Vec2(0, 0)), rng, CONFIG)
+    assert new.attacker.vel.length() == 0
 
 
 def average_gap(move: Vec2) -> float:
