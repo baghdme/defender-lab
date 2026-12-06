@@ -113,8 +113,8 @@ def test_clip_frames_and_files(tmp_path: Path) -> None:
 def test_the_camera_zooms_in_for_the_key_moment() -> None:
     """Around the key moment the camera frames the same action closer."""
     pytest.importorskip("pygame")
-    from tools.clip import CANVAS, Camera
     from app.view import View
+    from tools.clip import CANVAS, Camera
 
     view = View.for_config(CONFIG, *CANVAS)
     s = state(Vec2(0, 19.5))
