@@ -557,7 +557,7 @@ On screen during play: attack number out of 20, defended, conceded, neutral.
 - [ ] Players can go up to 2 m past a line and no further; the ball is out at the line.
 - [ ] The time limit comes from the config.
 - [ ] A session counts 20 attacks and the summary adds up.
-- [ ] By eye: the attacker's moves look varied.
+- [x] By eye: the attacker's moves look varied. (Mohamad: "stronger now but still beatable".)
 - [ ] By playing: a friend defends 20 attacks without help. The score is recorded.
 
 ### Not in P4
@@ -569,6 +569,10 @@ To consider later:
 - Play on after the ball is won, until the defender clears it (needs a clearance action).
 - Corners: out off the defender over the goal line (a corner in real football) counted
   as neutral instead of a defender win.
+- Attacker difficulty levels (Easy / Normal / Hard): named sets of the attacker's skill
+  numbers (heavy-touch chance, touch and shot errors, speed, trigger distance), after
+  T4.3 so each level can be measured by the share of attacks defended. Also useful as a
+  training curriculum for the RL defender.
 - A real slide tackle as a second, riskier tackle: longer reach, the body slides, longer
   on the ground after a miss. To decide with the RL defender's actions (P6).
 
