@@ -21,7 +21,8 @@ the last goal. Esc or closing the window quits.
 
 With --keys you play the defender (blue) against the dribbling attacker from scene 4,
 again and again: arrows or WASD to move, Shift held to jockey at half speed, Space to
-tackle. A tackle shows as a short lunge line: green if it won the ball, red if it missed.
+tackle. A tackle shows as a short lunge line: green if it won the ball, yellow if it
+poked it loose, red if it missed. F3 also shows the chances the last tackle had.
 
 Run:
     python -m app.play          the demo scenes
@@ -213,7 +214,8 @@ def overlay_lines(
         f"possession {curr.possession or 'loose'}",
         "last tackle "
         + (
-            f"{'won' if last_tackle.success else 'missed'} at tick {last_tackle.tick}"
+            f"{last_tackle.outcome} at tick {last_tackle.tick} "
+            f"({last_tackle.win_chance:.0%} win, {last_tackle.loose_chance:.0%} loose)"
             if last_tackle
             else "none"
         ),
@@ -243,8 +245,12 @@ def draw_banner(screen: pygame.Surface, view: View, font: pygame.font.Font, word
 
 LUNGE_TICKS = 12
 """How long a tackle's lunge line stays on screen, in updates (0.2 s)."""
-LUNGE_WON = (60, 220, 90)
-LUNGE_MISSED = (235, 70, 60)
+LUNGE_COLOURS = {
+    "won": (60, 220, 90),
+    "loose": (245, 200, 40),
+    "missed": (235, 70, 60),
+}
+"""Lunge line colour by tackle outcome: green won, yellow poked loose, red missed."""
 LUNGE_WIDTH_PX = 6
 
 
@@ -260,13 +266,13 @@ def keyboard_move(pressed: pygame.key.ScancodeWrapper) -> Vec2:
 
 
 def draw_lunge(
-    screen: pygame.Surface, view: View, state: State, toward: Vec2, won: bool, config: Config
+    screen: pygame.Surface, view: View, state: State, toward: Vec2, outcome: str, config: Config
 ) -> None:
     """A short thick line from the defender toward where the ball was when they tackled."""
     reach = min(toward.length(), config.tackle_reach)
     start = state.defender.pos
     end = start + toward.normalized() * reach
-    colour = LUNGE_WON if won else LUNGE_MISSED
+    colour = LUNGE_COLOURS[outcome]
     a, b = view.world_to_screen(start), view.world_to_screen(end)
     pygame.draw.line(
         screen, colour, (round(a[0]), round(a[1])), (round(b[0]), round(b[1])), LUNGE_WIDTH_PX
@@ -298,7 +304,7 @@ def run(slow: bool, keys: bool) -> None:
     tackle_button = PressLatch()
     lunge_until = 0
     lunge_toward = Vec2(0, 0)
-    lunge_won = False
+    lunge_outcome = "missed"
     last_goal: Goal | None = None
     last_tackle: Tackle | None = None
     banner_until = 0
@@ -352,7 +358,7 @@ def run(slow: bool, keys: bool) -> None:
                     last_tackle = event
                     lunge_until = total_steps + LUNGE_TICKS
                     lunge_toward = prev.ball.pos - prev.defender.pos
-                    lunge_won = event.success
+                    lunge_outcome = event.outcome
             if curr.possession == "defender":
                 frozen_ticks = BALL_WON_FREEZE_TICKS
                 continue
@@ -373,7 +379,7 @@ def run(slow: bool, keys: bool) -> None:
         shown = interpolate(prev, curr, frame.alpha)
         draw_frame(screen, view, config, shown, font, lines)
         if total_steps < lunge_until:
-            draw_lunge(screen, view, shown, lunge_toward, lunge_won, config)
+            draw_lunge(screen, view, shown, lunge_toward, lunge_outcome, config)
         if frozen_ticks > 0:
             draw_banner(screen, view, banner_font, "BALL WON")
         elif total_steps < banner_until:
