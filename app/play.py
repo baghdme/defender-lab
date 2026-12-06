@@ -19,10 +19,12 @@ Press F3 for the debug overlay: tick, steps this frame, alpha, fps, game time ag
 real time, the state hash, current contacts, possession, the last tackle, recovery and
 the last goal. Esc or closing the window quits.
 
-With --keys you play the defender (blue) against the dribbling attacker from scene 4,
-again and again: arrows or WASD to move, Shift held to jockey at half speed, Space to
-tackle. A tackle shows as a short lunge line: green if it won the ball, yellow if it
-poked it loose, red if it missed. F3 also shows the chances the last tackle had.
+With --keys you play the defender (blue) against the scripted attacker. Every attack
+starts from a new seeded position and the attacker picks a move (straight, cut inside,
+go wide, stop and turn), shown in F3. Arrows or WASD to move, Shift held to jockey at
+half speed, Space to tackle. A tackle shows as a short lunge line: green if it won the
+ball, yellow if it poked it loose, red if it missed. F3 also shows the chances the last
+tackle had.
 
 Run:
     python -m app.play          the demo scenes
@@ -42,6 +44,7 @@ from app.interpolate import interpolate
 from app.render import draw_frame
 from app.timestep import Advance, advance
 from app.view import View
+from sim.attacker import AttackerMemory, AttackPlan, attacker_intent, plan_attack, start_attack
 from sim.collide import find_contacts
 from sim.config import Config
 from sim.events import Goal, Tackle
@@ -279,13 +282,28 @@ def draw_lunge(
     )
 
 
+def new_attack(number: int, config: Config) -> tuple[State, AttackPlan]:
+    """Attack number `number`: its opening positions and the attacker's plan.
+
+    The attack's own generator is seeded with its number, so attack 7 is always the same.
+    """
+    attack_rng = np.random.default_rng(number)
+    return start_attack(attack_rng, config), plan_attack(attack_rng)
+
+
+def plan_text(number: int, plan: AttackPlan) -> str:
+    """The attacker's plan for the F3 overlay, such as "attack 3: cut inside, left"."""
+    side = "right" if plan.side > 0 else "left"
+    return f"attack {number}: {plan.move}, {side}, trigger {plan.trigger:.1f} m"
+
+
 def run(slow: bool, keys: bool) -> None:
     """Open the window and run the fixed-timestep loop until the window is closed.
 
     Args:
         slow: Add a delay to every frame, imitating a weak computer.
-        keys: The person controls the defender with the keyboard, against the dribble
-            scene repeated; otherwise the demo scenes play by themselves.
+        keys: The person controls the defender with the keyboard, against the scripted
+            attacker; otherwise the demo scenes play by themselves.
     """
     pygame.init()
     screen = pygame.display.set_mode(WINDOW_SIZE)
@@ -299,8 +317,14 @@ def run(slow: bool, keys: bool) -> None:
     view = View.for_config(config, *WINDOW_SIZE)
     rng = np.random.default_rng(0)
 
-    scene = DRIBBLE_SCENE if keys else 0
-    prev = curr = start_scene(start_state(config), scene, config) if keys else start_state(config)
+    scene = 0
+    prev = curr = start_state(config)
+    attack_number = 0
+    plan: AttackPlan | None = None
+    memory = AttackerMemory()
+    if keys:
+        prev = curr = (attack := new_attack(attack_number, config))[0]
+        plan = attack[1]
     tackle_button = PressLatch()
     lunge_until = 0
     lunge_toward = Vec2(0, 0)
@@ -340,14 +364,20 @@ def run(slow: bool, keys: bool) -> None:
                 # The defender has won the ball: hold the picture, then the next scene.
                 frozen_ticks -= 1
                 if frozen_ticks == 0:
-                    if not keys:
+                    if keys:
+                        attack_number += 1
+                        curr, plan = new_attack(attack_number, config)
+                        prev, memory = curr, AttackerMemory()
+                    else:
                         scene, round_number = next_scene(scene, round_number)
-                    prev = curr = start_scene(curr, scene, config, keys or round_number % 2 == 0)
+                        prev = curr = start_scene(curr, scene, config, round_number % 2 == 0)
                 continue
-            intents = demo_intents(curr, scene)
-            if keys:
+            if keys and plan is not None:
+                attacker, memory = attacker_intent(plan, memory, curr, config)
                 player = Intent(move=held_move, tackle=tackle_button.take())
-                intents = dataclasses.replace(intents, defender=player)
+                intents = Intents(attacker=attacker, defender=player)
+            else:
+                intents = demo_intents(curr, scene)
             curr, events = step(curr, intents, rng, config)
             total_steps += 1
             for event in events:
@@ -365,9 +395,13 @@ def run(slow: bool, keys: bool) -> None:
             ticks_since_done = ticks_since_done + 1 if ball_is_done(curr, config) else 0
             if ticks_since_done >= RESTART_DELAY_TICKS:
                 # Restart only the ball, without sliding it back across the screen.
-                if not keys:
+                if keys:
+                    attack_number += 1
+                    curr, plan = new_attack(attack_number, config)
+                    prev, memory = curr, AttackerMemory()
+                else:
                     scene, round_number = next_scene(scene, round_number)
-                prev = curr = start_scene(curr, scene, config, keys or round_number % 2 == 0)
+                    prev = curr = start_scene(curr, scene, config, round_number % 2 == 0)
                 ticks_since_done = 0
 
         lines = None
@@ -376,6 +410,8 @@ def run(slow: bool, keys: bool) -> None:
             lines = overlay_lines(
                 curr, frame, fps, total_steps, now - started, config, last_goal, last_tackle
             )
+            if plan is not None:
+                lines.append(plan_text(attack_number, plan))
         shown = interpolate(prev, curr, frame.alpha)
         draw_frame(screen, view, config, shown, font, lines)
         if total_steps < lunge_until:
