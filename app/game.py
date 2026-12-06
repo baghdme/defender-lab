@@ -35,7 +35,8 @@ from app.render import draw_frame
 from app.session import SessionScore
 from app.timestep import advance
 from app.view import View
-from sim.attacker import AttackerMemory, AttackPlan, attacker_intent, plan_attack, start_attack
+from sim.attack import attack_setup, step_rng
+from sim.attacker import AttackerMemory, AttackPlan, attacker_intent
 from sim.config import Config
 from sim.events import Goal, Shot, Tackle
 from sim.rules import Outcome, attack_outcome
@@ -57,20 +58,6 @@ RESULT_WORDS = {
     "missed": "MISSED",
 }
 TEXT_COLOUR = (240, 245, 240)
-
-
-def attack_setup(seed: int, number: int, config: Config) -> tuple[State, AttackPlan]:
-    """Opening positions and the attacker's plan for attack `number` of a session.
-
-    The attack's own generator is seeded with the session seed and the attack number.
-    """
-    attack_rng = np.random.default_rng([seed, number])
-    return start_attack(attack_rng, config), plan_attack(attack_rng)
-
-
-def step_rng(seed: int, number: int) -> np.random.Generator:
-    """The generator `step()` reads during attack `number` (touches, tackles, shots)."""
-    return np.random.default_rng([seed, number, 1])
 
 
 def draw_text_centre(screen: pygame.Surface, font: pygame.font.Font, text: str, y: int) -> None:
