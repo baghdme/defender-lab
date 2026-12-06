@@ -587,3 +587,69 @@ To consider later:
 
 Planned before the M1 GIF: a visuals task replacing the dots with simple animated
 top-down players (running legs, a slide pose on a tackle). Drawing only.
+
+## P5 Headless, replays and M1
+
+**Goal:** the game runs without a window for speed and testing at scale, every session
+can be replayed exactly, the players look like footballers, and the project gets its
+first showable version (M1).
+
+### Headless runner (T5.1)
+
+- `sim/bots.py` (no pygame): three defender bots that produce an `Intent`, as every
+  controller does.
+  - **stands:** does not move.
+  - **jockeys:** stays goal-side, 2 m off the ball toward the middle of the goal, at
+    half speed; never tackles.
+  - **presses:** runs at the ball and tackles when it is within 0.6 m.
+- `python -m tools.run --defender jockeys --attacks 1000 --seed 0 [--cores N]` plays the
+  attacks with no window, using the same starts, attacker, rules and seeding as the game,
+  and prints the session summary (defended, conceded, missed and how) and the steps per
+  second. `--cores` spreads the attacks over processes; the summary does not change.
+- No speed optimisation: about 12,000 steps per second on one core is enough (a few
+  million training steps take minutes on 8 cores), and `sim/` stays plain.
+
+### Record and replay (T5.2)
+
+- Every game session is recorded automatically to `replays/` (git-ignored), one file per
+  session named by date and time: the code version (git commit), the session seed, and
+  for each attack both players' intents for every update (runs of repeated intents
+  stored once), the result and the state hash at the end.
+- Both players are recorded, so a replay depends only on the physics, not on the
+  attacker's script.
+- `python -m app.play --replay <file> [--attack N]` plays it in the window: Space pause,
+  F fast-forward, N next attack, Esc quit. After each attack it shows "hash OK" or
+  "MISMATCH"; if the file's code version differs from the current one it warns first.
+
+### Animated players (TV.1)
+
+Drawing only; the simulation does not change.
+
+- A top-down footballer: body turned to the running direction, head, two legs that swing
+  faster the faster he runs, kit colours (red attacker, blue defender), a shadow.
+- A tackle shows a lunge or slide pose for about 0.3 s with a small dust puff, keeping
+  the green, yellow and red lunge colours. A recovering defender shows a stumble.
+
+### M1: first showable version
+
+- A private tag `v0.1` with short release notes. The repo goes public later, at M2,
+  when the trained defender exists.
+- `tools/clip.py` renders clips from replays: a 15 to 20 s GIF at the top of the README
+  (a dribble, a tackle, a goal) and a 60 s MP4 linked below it. A 60 s GIF would be too
+  large to load well on GitHub.
+
+### Done when
+
+- [ ] The README states the measured steps per second of the runner.
+- [ ] The same seed gives the same runner summary, and `--cores 4` gives the same summary
+  as one core.
+- [ ] A recorded session (a bot defender with random tackle presses) replays with every
+  attack's hash matching; a session file stays under 1 MB.
+- [ ] The replay viewer runs: pause, fast-forward, next attack, hash OK shown.
+- [ ] By eye: players read as footballers and a tackle is visible without F3.
+- [ ] `v0.1` is tagged; the README shows the GIF and links the video.
+
+### Not in P5
+
+- Speed optimisation of `sim/` (numpy or numba tricks): not needed at these speeds.
+- Learning from recorded human games (imitation): to consider in P6.

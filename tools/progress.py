@@ -115,9 +115,12 @@ PHASES: tuple[Phase, ...] = (
         (
             Task("T5.1", "Headless runner and benchmark", 3),
             Task("T5.2", "Record, replay and state hash test", 7),
+            Task("TV.1", "Animated players", 4),
         ),
     ),
-    Phase("M1", "Engine v1", (Task("M1", "Tag v0.1 and a 60 s GIF", 1),), milestone=True),
+    Phase(
+        "M1", "Engine v1", (Task("M1", "Tag v0.1, README GIF and a 60 s video", 1),), milestone=True
+    ),
     Phase(
         "P6",
         "Baseline RL defender",

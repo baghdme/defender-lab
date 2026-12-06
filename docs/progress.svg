@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="450" viewBox="0 0 1200 450" role="img" aria-label="Project progress: 43%">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="450" viewBox="0 0 1200 450" role="img" aria-label="Project progress: 42%">
 <rect width="1200" height="450" rx="14" fill="#1f7a3f"/>
 <text x="48" y="62" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-weight="700" font-size="44" fill="#f4fbf6">Defender Lab build progress</text>
 <text x="48" y="96" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-size="20" fill="#d7ecdd">Engine, playable 1v1, RL defender, style sliders, test scenarios</text>
-<text x="1152" y="70" text-anchor="end" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-weight="700" font-size="60" fill="#ffd32a">43%</text>
-<text x="1152" y="98" text-anchor="end" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-size="18" fill="#d7ecdd">16 of 33 tasks · 72 of 169 h planned</text>
+<text x="1152" y="70" text-anchor="end" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-weight="700" font-size="60" fill="#ffd32a">42%</text>
+<text x="1152" y="98" text-anchor="end" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-size="18" fill="#d7ecdd">16 of 34 tasks · 72 of 173 h planned</text>
 <g transform="translate(0,120)">
 <rect x="60.0" y="34.0" width="135.0" height="226.0" fill="#22863f"/>
 <rect x="330.0" y="34.0" width="135.0" height="226.0" fill="#22863f"/>
