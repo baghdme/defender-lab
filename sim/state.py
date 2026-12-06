@@ -45,6 +45,9 @@ class State:
             they are not recovering.
         scramble: Updates left during which nobody can trap a ball that was just poked
             loose; 0 otherwise.
+        last_touch: Who touched the ball last: "attacker", "defender" or None. A touch,
+            a shot, a tackle that reaches it, gaining control, and any bounce off a
+            player count.
     """
 
     tick: int
@@ -54,6 +57,7 @@ class State:
     possession: str | None = None
     recovery: int = 0
     scramble: int = 0
+    last_touch: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

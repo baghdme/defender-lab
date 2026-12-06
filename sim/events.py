@@ -47,7 +47,44 @@ class Shot:
     tick: int
 
 
-Event = Goal | Tackle | Shot
+@dataclass(frozen=True, slots=True)
+class Out:
+    """The ball crossed a line of the area (not between the posts, which is a goal).
+
+    Attributes:
+        tick: The tick of the state `step()` returned.
+        line: "touchline", "far edge" or "goal line" (outside the posts).
+        last_touch: Who touched the ball last: "attacker", "defender" or None.
+    """
+
+    tick: int
+    line: str
+    last_touch: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class BallWon:
+    """The defender gained possession.
+
+    Attributes:
+        tick: The tick of the state `step()` returned.
+    """
+
+    tick: int
+
+
+@dataclass(frozen=True, slots=True)
+class Timeout:
+    """The attack reached the time limit.
+
+    Attributes:
+        tick: The tick of the state `step()` returned.
+    """
+
+    tick: int
+
+
+Event = Goal | Tackle | Shot | Out | BallWon | Timeout
 """Any event. Later phases add more types here."""
 
 Events = tuple[Event, ...]

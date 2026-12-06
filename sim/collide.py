@@ -70,6 +70,8 @@ def post_positions(config: Config) -> tuple[Vec2, Vec2]:
 def edge_contacts(name: str, body: Body, config: Config) -> tuple[Contact, ...]:
     """Contacts between a player's body and the edges of the area it pokes past.
 
+    The edges are the lines of the area pushed out by the run-off strip
+    (`config.run_off`), so players can go that far past a line before being stopped.
     The edge is `a` and the player is `b`, so each normal points back into the area.
     A player in a corner can touch two edges at once.
 
@@ -78,13 +80,13 @@ def edge_contacts(name: str, body: Body, config: Config) -> tuple[Contact, ...]:
         body: The player's body.
         config: Gives the size of the area.
     """
-    half_width = config.pitch_width / 2
+    half_width = config.pitch_width / 2 + config.run_off
     x, y, r = body.pos.x, body.pos.y, body.radius
     edges = (
         ("left edge", -half_width - (x - r), Vec2(1.0, 0.0)),
         ("right edge", (x + r) - half_width, Vec2(-1.0, 0.0)),
-        ("goal line", 0.0 - (y - r), Vec2(0.0, 1.0)),
-        ("far edge", (y + r) - config.pitch_depth, Vec2(0.0, -1.0)),
+        ("goal line", -config.run_off - (y - r), Vec2(0.0, 1.0)),
+        ("far edge", (y + r) - (config.pitch_depth + config.run_off), Vec2(0.0, -1.0)),
     )
     return tuple(
         Contact(a=edge, b=name, normal=normal, depth=depth)

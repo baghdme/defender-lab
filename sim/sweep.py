@@ -28,12 +28,14 @@ class Obstacle:
         vel: Velocity during the step, in metres per second. Zero for a post.
         radius: Radius, in metres.
         bounciness: How bouncy the ball is off it (0 = no bounce, 1 = perfect).
+        name: "attacker", "defender", "left post" or "right post".
     """
 
     pos: Vec2
     vel: Vec2
     radius: float
     bounciness: float
+    name: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,10 +46,12 @@ class Swept:
         ball: The ball at the end of the step.
         path: Every corner of its path in order: the start, each bounce point, and the
             end. Each pair of neighbours is one straight piece.
+        hits: Names of what it bounced off, in order.
     """
 
     ball: Body
     path: tuple[Vec2, ...]
+    hits: tuple[str, ...] = ()
 
 
 def time_of_impact(offset: Vec2, rel_vel: Vec2, touch: float, t_max: float) -> float | None:
@@ -103,12 +107,12 @@ def obstacles(
     still = Vec2(0.0, 0.0)
     players = (("attacker", attacker), ("defender", defender))
     return tuple(
-        Obstacle(player.pos, player.vel, player.radius, config.bounce_ball_player)
+        Obstacle(player.pos, player.vel, player.radius, config.bounce_ball_player, name)
         for name, player in players
         if name not in ignore
     ) + (
-        Obstacle(posts[0], still, config.post_radius, config.bounce_ball_post),
-        Obstacle(posts[1], still, config.post_radius, config.bounce_ball_post),
+        Obstacle(posts[0], still, config.post_radius, config.bounce_ball_post, "left post"),
+        Obstacle(posts[1], still, config.post_radius, config.bounce_ball_post, "right post"),
     )
 
 
@@ -130,6 +134,7 @@ def sweep_ball(ball: Body, things: tuple[Obstacle, ...], dt: float) -> Swept:
     pos, vel = ball.pos, ball.vel
     elapsed, left = 0.0, dt
     path = [pos]
+    hits: list[str] = []
 
     for _ in range(MAX_BOUNCES):
         first: tuple[float, Obstacle] | None = None
@@ -146,6 +151,7 @@ def sweep_ball(ball: Body, things: tuple[Obstacle, ...], dt: float) -> Swept:
         elapsed += t
         left -= t
         path.append(pos)
+        hits.append(thing.name)
 
         normal = (thing.pos + thing.vel * elapsed - pos).normalized()  # ball → obstacle
         approach = (thing.vel - vel).dot(normal)  # below zero: moving into each other
@@ -154,4 +160,6 @@ def sweep_ball(ball: Body, things: tuple[Obstacle, ...], dt: float) -> Swept:
 
     pos = pos + vel * left
     path.append(pos)
-    return Swept(ball=Body(pos=pos, vel=vel, radius=ball.radius), path=tuple(path))
+    return Swept(
+        ball=Body(pos=pos, vel=vel, radius=ball.radius), path=tuple(path), hits=tuple(hits)
+    )
