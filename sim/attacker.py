@@ -27,6 +27,9 @@ FINISH_TARGET = Vec2(0.0, 6.0)
 """Where "at goal" heads: 6 m in front of the middle of the goal. Aiming at the goal line
 itself let the ball, a metre or so ahead at a sprint, roll over the line before a shot.
 The shooting rule always fires by 10 m, before this point is reached."""
+CUT_SPEED = 0.6
+"""Share of top speed during a cut or a turn back: a sharp change of direction at a full
+sprint makes heavy touches that lose the ball, so it slows down to turn, as players do."""
 CUT_LANE_Y = 8.0
 """How far out the cut-inside lane point is, in metres."""
 CORNER_X = 2.8
@@ -49,8 +52,12 @@ TURN_TIME = 0.7
 WIDE_RUN = Vec2(1.0, 0.0)
 """Direction of the run round the outside, for the right side (mirrored for the left):
 across the pitch, never toward the goal line."""
-TURN_BACK = math.radians(45)
-"""Stop and turn goes back up the pitch turned this far toward its side, not straight back."""
+TURN_BACK = math.radians(70)
+"""Stop and turn goes back up the pitch turned this far toward its side: mostly sideways,
+so a turn near the far edge does not carry the ball over it."""
+WIDE_LIMIT = 26.0
+"""The run round the outside ends once the attacker is this far from the middle, in
+metres, so it never carries the ball over the touchline."""
 WIDE_TARGET_Y = 14.0
 """How far up the pitch the go-wide target point is, in metres."""
 ARRIVED = 2.0
@@ -171,16 +178,16 @@ def _action_wish(plan: AttackPlan, ticks: int, attacker: Body, config: Config) -
     if plan.move == "cut inside":
         if seconds >= CUT_TIME:
             return None
-        return to_goal.rotated(-plan.side * math.radians(plan.cut_angle))
+        return to_goal.rotated(-plan.side * math.radians(plan.cut_angle)) * CUT_SPEED
     if plan.move == "go wide":
-        if seconds >= WIDE_TIME:
+        if seconds >= WIDE_TIME or abs(attacker.pos.x) >= WIDE_LIMIT:
             return None
         return Vec2(WIDE_RUN.x * plan.side, WIDE_RUN.y).normalized()
     if plan.move == "stop and turn":
         if seconds < STOP_TIME:
             return Vec2(0.0, 0.0)
         if seconds < STOP_TIME + TURN_TIME:
-            return (to_goal * -1.0).rotated(-plan.side * TURN_BACK)
+            return (to_goal * -1.0).rotated(-plan.side * TURN_BACK) * CUT_SPEED
         return None
     return None
 
