@@ -292,7 +292,7 @@ All values are starting points, tuned by feel once the game is playable (P4).
 | `Intent` | Adds `tackle: bool` (default false) and `shoot: Shoot or None` (default none). Only the defender's `tackle` and the attacker's `shoot` are read. |
 | `Shoot` | New. `target: Vec2` (the point aimed at) and `power` (0 to 1). |
 | `State` | Adds `possession` ("attacker", "defender" or none) and `recovery` (updates left of the defender's recovery, 0 when not recovering). The state hash covers both. |
-| `Shot` | New event. `tick`. |
+| `Shot` | New event. `tick`, and since P4 `contested`: the defender within 2 m of the shooter, or within 2 m of the line from the ball to the middle of the goal and between them. |
 | `Tackle` | New event. `tick`, `outcome` ("won", "loose" or "missed"; until P4 a yes/no `success`), and the `win_chance` and `loose_chance` it had. |
 
 The random generator is used here for the first time. It is only ever read inside
@@ -505,7 +505,8 @@ Seeded, inside these ranges, so every attack is a fair 1v1:
 |---|---|
 | Goal | attacker wins |
 | Ball won: the defender gains possession | defender wins, at once |
-| Ball goes out off the attacker (including a shot going wide) | defender wins |
+| Ball goes out off the attacker (including a shot going wide) | defender wins, except: |
+| Over the goal line off the attacker after a shot the defender did not contest | nobody wins: a missed chance (MISSED). Found by Mohamad: beaten, then the attacker missed an open goal, and it counted as defended. |
 | Ball goes out off the defender | defender wins: in a 1v1 with no keeper, putting it out stops the attack |
 | Time limit reached | defender wins |
 
@@ -531,7 +532,7 @@ must brake normally near the lines instead of stopping instantly at them (the ed
 | `BallWon` | New event. `tick`. |
 | `Out` | New event. `tick` and `last_touch`. |
 | `Timeout` | New event. `tick`. |
-| `Outcome` | New. `winner` ("attacker", "defender" or none) and `reason` ("goal", "ball won", "out", "wide", "time"). |
+| `Outcome` | New. `winner` ("attacker", "defender" or "nobody") and `reason` ("goal", "ball won", "out", "wide", "missed", "time"). `attack_outcome` reads all the events of the attack so far, so a wide ball can be judged by the shot before it. |
 
 ### Session (`app/`)
 
@@ -541,7 +542,7 @@ must brake normally near the lines instead of stopping instantly at them (the ed
 4. Next attack. After 20, a summary: defended, conceded and neutral, and how each was
    decided. Enter starts another 20.
 
-On screen during play: attack number out of 20, defended, conceded, neutral.
+On screen during play: attack number out of 20, defended, conceded, missed chances.
 
 `python -m app.play` is the game. The P2 and P3 scenes stay as `python -m app.play --demo`.
 Presses of Space during the ready and result pauses are dropped; only presses during
@@ -570,6 +571,8 @@ To consider later:
 - A gamepad (analog stick), alongside the keyboard.
 - Playing as the attacker against the RL defender.
 - Play on after the ball is won, until the defender clears it (needs a clearance action).
+- Scoring missed shots by shot quality (expected goals) instead of contested or not:
+  to consider with the RL defender's rewards (P6).
 - Corners: out off the defender over the goal line (a corner in real football) counted
   as neutral instead of a defender win.
 - Attacker difficulty levels (Easy / Normal / Hard): named sets of the attacker's skill
