@@ -17,6 +17,7 @@ from sim.attacker import (
     AttackerMemory,
     AttackPlan,
     attacker_intent,
+    goal_angle,
     plan_attack,
     start_attack,
 )
@@ -287,3 +288,21 @@ def test_no_settling_at_the_start_of_an_attack() -> None:
     state = with_ball(body(0, 15), body(0, 13.8))
     intent, _ = attacker_intent(plan("straight"), AttackerMemory(), state, CONFIG)
     assert intent.shoot is not None
+
+
+def test_goal_angle_examples() -> None:
+    """How wide the goal looks from a point: the angle between the lines to the posts."""
+    assert goal_angle(Vec2(0, 18), CONFIG) == pytest.approx(23.0, abs=0.2)
+    assert goal_angle(Vec2(10, 12), CONFIG) == pytest.approx(20.8, abs=0.2)
+    assert goal_angle(Vec2(15, 8), CONFIG) == pytest.approx(12.0, abs=0.2)
+
+
+def test_no_shot_from_a_tight_angle_it_cuts_in_instead() -> None:
+    """Found by Mohamad: from out wide near the goal line he shot at a goal that looked
+    tiny. Under 15° he dribbles toward the middle instead, even within 10 m.
+    """
+    for where in [(15, 8), (9, 2)]:
+        state = with_ball(body(*where), FAR)
+        intent, _ = attacker_intent(plan("straight"), AttackerMemory(), state, CONFIG)
+        assert intent.shoot is None, where
+        assert intent.move.x < 0  # heading in toward the middle
