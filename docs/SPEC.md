@@ -506,7 +506,7 @@ Seeded, inside these ranges, so every attack is a fair 1v1:
 | Goal | attacker wins |
 | Ball won: the defender gains possession | defender wins, at once |
 | Ball goes out off the attacker (including a shot going wide) | defender wins, except: |
-| Over the goal line off the attacker after a shot the defender did not contest | nobody wins: a missed chance (MISSED). Found by Mohamad: beaten, then the attacker missed an open goal, and it counted as defended. |
+| Out off the attacker over any line within 2 s of a shot the defender did not contest | nobody wins: a missed chance (MISSED). Found by Mohamad: beaten, then the attacker missed an open goal (once wide, once off a post and out over a touchline), and it counted as defended. A defender touch in between makes it the defender's. |
 | Ball goes out off the defender | defender wins: in a 1v1 with no keeper, putting it out stops the attack |
 | Time limit reached | defender wins |
 
