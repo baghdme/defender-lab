@@ -5,10 +5,13 @@ reinforcement learning. A game designer changes **how** the defender plays (tigh
 aggressive, or patient and standing off) with sliders, **without retraining**. A suite of
 test scenarios measures that each slider really moves the behaviour it promises.
 
-![A cut inside and a goal, a slide tackle that wins the ball, a shot off the post and in](docs/media/hero.gif)
-
-*The engine so far (v0.1): the scripted attacker against a hand-written defender bot.
-The RL defender comes next. [Watch 60 s of attacks](docs/media/demo.mp4).*
+<p align="center">
+  <img src="docs/media/hero.gif" width="100%"
+       alt="A cut inside and a goal, a slide tackle that wins the ball, a shot off the post and in">
+</p>
+<p align="center"><em>The engine so far (v0.1): the scripted attacker against a hand-written
+defender bot. The RL defender comes next. <a href="docs/media/demo.mp4">Watch 60 s of
+attacks</a>.</em></p>
 
 ![Build progress](docs/progress.svg)
 
