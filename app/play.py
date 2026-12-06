@@ -24,7 +24,8 @@ starts from a new seeded position and the attacker picks a move (straight, cut i
 go wide, stop and turn), shown in F3. Arrows or WASD to move, Shift held to jockey at
 half speed, Space to tackle. A tackle shows as a short lunge line: green if it won the
 ball, yellow if it poked it loose, red if it missed. F3 also shows the chances the last
-tackle had.
+tackle had, and the last shot's distance and speed. Every shot, tackle, goal and change
+of possession is also written to logs/play.txt, so an odd moment can be read back.
 
 Run:
     python -m app.play          the demo scenes
@@ -41,13 +42,14 @@ import pygame
 
 from app.controls import PressLatch, move_from_keys
 from app.interpolate import interpolate
+from app.playlog import PlayLog, describe
 from app.render import draw_frame
 from app.timestep import Advance, advance
 from app.view import View
 from sim.attacker import AttackerMemory, AttackPlan, attacker_intent, plan_attack, start_attack
 from sim.collide import find_contacts
 from sim.config import Config
-from sim.events import Goal, Tackle
+from sim.events import Goal, Shot, Tackle
 from sim.state import Body, Intent, Intents, Shoot, State, state_hash
 from sim.step import step
 from sim.vec2 import Vec2
@@ -321,10 +323,14 @@ def run(slow: bool, keys: bool) -> None:
     prev = curr = start_state(config)
     attack_number = 0
     plan: AttackPlan | None = None
+    log = PlayLog() if keys else None
+    last_shot = "none"
     memory = AttackerMemory()
     if keys:
         prev = curr = (attack := new_attack(attack_number, config))[0]
         plan = attack[1]
+        if log is not None:
+            log.write([f"--- {plan_text(attack_number, plan)}"])
     tackle_button = PressLatch()
     lunge_until = 0
     lunge_toward = Vec2(0, 0)
@@ -368,6 +374,8 @@ def run(slow: bool, keys: bool) -> None:
                         attack_number += 1
                         curr, plan = new_attack(attack_number, config)
                         prev, memory = curr, AttackerMemory()
+                        if log is not None:
+                            log.write([f"--- {plan_text(attack_number, plan)}"])
                     else:
                         scene, round_number = next_scene(scene, round_number)
                         prev = curr = start_scene(curr, scene, config, round_number % 2 == 0)
@@ -379,6 +387,11 @@ def run(slow: bool, keys: bool) -> None:
             else:
                 intents = demo_intents(curr, scene)
             curr, events = step(curr, intents, rng, config)
+            if log is not None:
+                log.write(describe(prev, curr, events, config))
+            if any(isinstance(e, Shot) for e in events):
+                out, speed = prev.attacker.pos.length(), curr.ball.vel.length()
+                last_shot = f"{out:.1f} m out, {speed:.1f} m/s"
             total_steps += 1
             for event in events:
                 if isinstance(event, Goal):
@@ -399,6 +412,8 @@ def run(slow: bool, keys: bool) -> None:
                     attack_number += 1
                     curr, plan = new_attack(attack_number, config)
                     prev, memory = curr, AttackerMemory()
+                    if log is not None:
+                        log.write([f"--- {plan_text(attack_number, plan)}"])
                 else:
                     scene, round_number = next_scene(scene, round_number)
                     prev = curr = start_scene(curr, scene, config, round_number % 2 == 0)
@@ -412,6 +427,7 @@ def run(slow: bool, keys: bool) -> None:
             )
             if plan is not None:
                 lines.append(plan_text(attack_number, plan))
+                lines.append(f"last shot {last_shot}")
         shown = interpolate(prev, curr, frame.alpha)
         draw_frame(screen, view, config, shown, font, lines)
         if total_steps < lunge_until:
@@ -426,6 +442,8 @@ def run(slow: bool, keys: bool) -> None:
             time.sleep(SLOW_FRAME_DELAY)
         frame_limiter.tick(FRAME_CAP)
 
+    if log is not None:
+        log.close()
     pygame.quit()
 
 
