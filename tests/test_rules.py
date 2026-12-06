@@ -245,3 +245,19 @@ def test_an_uncontested_shot_going_out_anywhere_soon_after_is_a_missed_chance(
     it counted as defended. Within 2 s of an uncontested shot, out anywhere off the
     attacker is a missed chance; a defender touch in between makes it the defender's."""
     assert attack_outcome(history) == outcome
+
+
+# --- Own goals (added after Mohamad's session: a poke bounced off him into his own goal) ---
+
+
+def test_a_goal_records_who_touched_it_last() -> None:
+    """A ball rolling into the goal after bouncing off the defender: Goal says so."""
+    state = State(0, ball(0, 2, vy=-10), body(10, 20), body(8, 10), last_touch="defender")
+    goals = [e for e in all_events(run(state, 30)) if isinstance(e, Goal)]
+    assert goals == [Goal(tick=goals[0].tick, last_touch="defender")]
+
+
+def test_an_own_goal_is_still_a_goal_for_the_attacker() -> None:
+    """Conceded either way, but labelled as an own goal."""
+    assert attack_outcome((Goal(1, last_touch="defender"),)) == Outcome("attacker", "own goal")
+    assert attack_outcome((Goal(1, last_touch="attacker"),)) == Outcome("attacker", "goal")

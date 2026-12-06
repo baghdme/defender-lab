@@ -48,3 +48,12 @@ def test_missed_chances_count_for_nobody_but_use_up_an_attack() -> None:
     score.record(Outcome("defender", "wide"))
     assert score.finished
     assert score.summary()[2] == "Missed chances 1"
+
+
+def test_own_goals_count_as_conceded_and_are_named_in_the_summary() -> None:
+    """Two goals, one of them an own goal: conceded 2, summary says (1 own goal)."""
+    score = SessionScore(attacks=2)
+    score.record(Outcome("attacker", "goal"))
+    score.record(Outcome("attacker", "own goal"))
+    assert score.conceded == 2
+    assert score.summary()[1] == "Conceded 2 (1 own goal)"
