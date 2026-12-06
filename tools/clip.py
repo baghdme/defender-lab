@@ -27,7 +27,7 @@ import pygame  # noqa: E402
 
 from app.game import RESULT_WORDS  # noqa: E402
 from app.render import draw_frame  # noqa: E402
-from app.sprites import Animator  # noqa: E402
+from app.sprites import SLIDE_TIME, Animator  # noqa: E402
 from app.view import View  # noqa: E402
 from sim.attack import attack_setup  # noqa: E402
 from sim.config import Config  # noqa: E402
@@ -38,8 +38,12 @@ CANVAS = (2560, 1440)
 """Frames are drawn at twice the game's size (about 34 pixels per metre)..."""
 CAMERA_MIN = 800
 """...then a window at least this many canvas pixels wide (16:9) is cut out around the action."""
+CAMERA_MIN_CLOSE = 400
+"""...or this wide (about 12 m) around the key moment, in slow motion, to see the tackle."""
 CAMERA_MARGIN = 140
-"""Canvas pixels kept around the ball and the players (about 4 m)."""
+"""Canvas pixels kept around the ball and the players (about 4 m)..."""
+CAMERA_MARGIN_CLOSE = 80
+"""...or about 2.4 m around the key moment."""
 CAPTION_ROOM = 0.2
 """Share of the window's height at the top kept clear of the action, for the caption.
 (The top is the far side of the pitch; the goal is at the bottom edge of the canvas.)"""
@@ -63,21 +67,24 @@ class Camera:
         self.target: tuple[float, float, float] | None = None  # centre x, centre y, width
 
     @staticmethod
-    def aim(view: View, state) -> tuple[float, float, float]:
-        """Centre and width of the 16:9 window that frames the action below the caption."""
+    def aim(view: View, state, close: bool = False) -> tuple[float, float, float]:
+        """Centre and width of the 16:9 window that frames the action below the caption;
+        `close` for the key moment, which allows a closer shot."""
         points = [view.world_to_screen(b.pos) for b in (state.ball, state.attacker, state.defender)]
-        left = min(x for x, _ in points) - CAMERA_MARGIN
-        right = max(x for x, _ in points) + CAMERA_MARGIN
-        top = min(y for _, y in points) - CAMERA_MARGIN
-        bottom = max(y for _, y in points) + CAMERA_MARGIN
+        margin = CAMERA_MARGIN_CLOSE if close else CAMERA_MARGIN
+        left = min(x for x, _ in points) - margin
+        right = max(x for x, _ in points) + margin
+        top = min(y for _, y in points) - margin
+        bottom = max(y for _, y in points) + margin
         tall = (bottom - top) / (1 - CAPTION_ROOM)
-        width = min(CANVAS[0], max(CAMERA_MIN, right - left, tall * 16 / 9))
+        least = CAMERA_MIN_CLOSE if close else CAMERA_MIN
+        width = min(CANVAS[0], max(least, right - left, tall * 16 / 9))
         height = width * 9 / 16
         return (left + right) / 2, (top + bottom) / 2 - CAPTION_ROOM * height / 2, width
 
-    def window(self, view: View, state) -> pygame.Rect:
+    def window(self, view: View, state, close: bool = False) -> pygame.Rect:
         """The canvas rectangle to cut out for this frame."""
-        aim = self.aim(view, state)
+        aim = self.aim(view, state, close)
         if self.target is None:
             self.target = aim
         self.target = tuple(t + (a - t) * CAMERA_EASE for t, a in zip(self.target, aim))
@@ -166,13 +173,15 @@ def render_frames(
             animator.update(state, since_frame * config.dt)
             since_frame = 0
             draw_frame(canvas, view, config, state, small, None, animator=animator)
-            frame = _shot(canvas, camera.window(view, state), size)
+            frame = _shot(canvas, camera.window(view, state, close=slow), size)
             _caption(frame, font, captions.get(number, ""))
             yield _to_image(frame, size)
         word = RESULT_WORDS.get(attack.outcome.reason, "") if attack.outcome else ""
+        close = key is not None and abs(state.tick - key) <= SLOW_WINDOW
         for _ in range(HOLD_FRAMES):
+            animator.pose(config.dt)  # a slide that ended the attack plays out, half speed
             draw_frame(canvas, view, config, state, small, None, animator=animator)
-            frame = _shot(canvas, camera.window(view, state), size)
+            frame = _shot(canvas, camera.window(view, state, close=close), size)
             if word:
                 _banner(frame, banner_font, word)
             else:
@@ -274,6 +283,8 @@ def contact_sheet(picks: dict, config: Config, path: Path) -> None:
             state = state_now
             if state.tick >= pick["key"] + 6:
                 break
+        if animator.sliding:  # the attack ended on the tackle: show it at full stretch
+            animator.pose(SLIDE_TIME / 2)
         draw_frame(canvas, view, config, state, font, None, animator=animator)
         x, y = (i % columns) * tile[0], (i // columns) * (tile[1] + 26)
         sheet.blit(_shot(canvas, Camera().window(view, state), tile), (x, y + 26))

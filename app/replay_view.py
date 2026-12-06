@@ -107,6 +107,7 @@ def run_replay(path: Path, start_attack: int | None) -> None:
         for _ in range(updates):
             if verdict_ticks > 0:
                 verdict_ticks -= 1
+                animator.pose(config.dt)  # a slide that ended the attack still plays out
                 if verdict_ticks == 0:
                     skip = True
                     break  # this attack is over; the next one loads after the loop

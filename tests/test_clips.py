@@ -108,3 +108,16 @@ def test_clip_frames_and_files(tmp_path: Path) -> None:
     write_mp4(frames[:20], tmp_path / "a.mp4", fps=30)
     assert (tmp_path / "a.gif").stat().st_size > 0
     assert (tmp_path / "a.mp4").stat().st_size > 0
+
+
+def test_the_camera_zooms_in_for_the_key_moment() -> None:
+    """Around the key moment the camera frames the same action closer."""
+    pytest.importorskip("pygame")
+    from app.view import View
+    from tools.clip import CANVAS, Camera
+
+    view = View.for_config(CONFIG, *CANVAS)
+    s = state(Vec2(0, 19.5))
+    _, _, wide = Camera.aim(view, s)
+    _, _, close = Camera.aim(view, s, close=True)
+    assert close < wide

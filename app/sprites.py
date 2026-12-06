@@ -33,6 +33,14 @@ SLIDE_LEAN = 0.3
 """How far the body leans toward the ball at the full stretch of a slide, in metres."""
 SLIDE_REACH = 1.0
 """Longest the sliding leg reaches from the hip, in metres."""
+SLIDE_MIN_REACH = 0.7
+"""Shortest it reaches, so a slide shows even with the ball right at the feet."""
+
+
+def slide_reach(distance: float) -> float:
+    """How far the sliding leg reaches, in metres, for a ball `distance` metres away:
+    to the ball (past the body's lean), at least 0.7 m and at most 1 m."""
+    return min(SLIDE_REACH, max(SLIDE_MIN_REACH, distance - SLIDE_LEAN))
 
 
 def slide_stretch(progress: float) -> float:
@@ -93,13 +101,19 @@ class Animator:
 
     def update(self, state: State, seconds: float) -> None:
         """Move the animation on by `seconds` of shown time, for the players in `state`."""
-        self._time += seconds
         for name in PLAYERS:
             body: Body = getattr(state, name)
             speed = body.vel.length()
             self._phase[name] += 2 * math.pi * speed * seconds / STRIDE
             if speed >= FACING_MIN_SPEED:
                 self._facing[name] = body.vel.normalized()
+        self.pose(seconds)
+
+    def pose(self, seconds: float) -> None:
+        """Move only the slide and the wobble on by `seconds`, while play is stopped (the
+        result screen): a won tackle ends the attack at once, and its slide still plays
+        out, while the players stand still."""
+        self._time += seconds
         self.slide_left = max(0.0, self.slide_left - seconds)
 
     def on_events(self, before: State, events: Events) -> None:
@@ -189,7 +203,7 @@ def draw_player(
     else:
         toward, boot_colour, left = slide
         direction = toward.normalized()
-        reach = min(SLIDE_REACH, max(0.3, toward.length() - SLIDE_LEAN))
+        reach = slide_reach(toward.length())
         hip = centre + side * 0.12
         foot = hip + direction * (0.2 + (reach - 0.2) * stretch)
         if stretch > 0.6:  # dust first, so the leg and boot are drawn over it

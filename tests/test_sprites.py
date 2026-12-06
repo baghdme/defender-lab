@@ -10,7 +10,7 @@ import pytest
 pygame = pytest.importorskip("pygame")
 
 from app.render import ATTACKER_COLOUR, BALL_COLOUR, draw_frame  # noqa: E402
-from app.sprites import SLIDE_TIME, STRIDE, Animator, slide_stretch  # noqa: E402
+from app.sprites import SLIDE_TIME, STRIDE, Animator, slide_reach, slide_stretch  # noqa: E402
 from app.view import View  # noqa: E402
 from sim.config import Config  # noqa: E402
 from sim.events import Tackle  # noqa: E402
@@ -93,3 +93,27 @@ def test_the_sliding_leg_shoots_out_holds_and_pulls_back() -> None:
     assert slide_stretch(0.5) == 1
     assert slide_stretch(0.85) == pytest.approx(0.5)
     assert slide_stretch(1.0) == 0
+
+
+def test_a_slide_plays_on_while_play_is_stopped_but_the_legs_do_not_run() -> None:
+    """A won tackle ends the attack at once: the result screen still plays the slide out
+    (and the wobble's clock), while the players stand still."""
+    animator = Animator()
+    moving = state(attacker_vel=Vec2(8, 0), defender_vel=Vec2(0, 5))
+    animator.on_events(moving, (Tackle(tick=1, outcome="won", win_chance=0.8, loose_chance=0.1),))
+    animator.pose(seconds=SLIDE_TIME / 2)
+    assert animator.sliding
+    assert animator.slide_left == pytest.approx(SLIDE_TIME / 2)
+    assert animator.phase("attacker") == 0
+    assert animator.phase("defender") == 0
+    assert animator.time == pytest.approx(SLIDE_TIME / 2)
+    animator.pose(seconds=SLIDE_TIME)
+    assert not animator.sliding
+
+
+def test_the_sliding_leg_always_reaches_out_far_enough_to_see() -> None:
+    """Even with the ball right at the feet the leg reaches 0.7 m; far balls cap at 1 m."""
+    assert slide_reach(0.2) == pytest.approx(0.7)
+    assert slide_reach(0.6) == pytest.approx(0.7)
+    assert slide_reach(1.2) == pytest.approx(0.9)
+    assert slide_reach(5.0) == pytest.approx(1.0)

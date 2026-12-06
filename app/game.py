@@ -178,6 +178,7 @@ def run_game(seed: int, slow: bool) -> None:
             prev = curr
             if phase != "play":
                 tackle_button.take()  # presses only count during play
+                animator.pose(config.dt)  # a slide that ended the attack still plays out
             if phase in ("ready", "result"):
                 phase_ticks -= 1
                 if phase_ticks > 0:
