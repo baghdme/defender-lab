@@ -24,8 +24,11 @@ def test_a_shot_says_how_far_out_and_how_fast() -> None:
     """The shot line gives the time, the distance from goal and the ball's speed."""
     before = state(119, "attacker")
     after = state(120, None, ball_vel=Vec2(0, -29.8))
-    (line,) = describe(before, after, (Shot(tick=120),), CONFIG)
-    assert line == "t=2.00 s  SHOT from 17.0 m out, ball 29.8 m/s"
+    lines = describe(before, after, (Shot(tick=120),), CONFIG)
+    assert lines == [
+        "t=2.00 s  SHOT from 17.0 m out, ball 29.8 m/s",
+        "t=2.00 s  ball: attacker -> loose, 0.5 m from the attacker",
+    ]
 
 
 def test_tackle_goal_and_possession_changes_each_get_a_line() -> None:
