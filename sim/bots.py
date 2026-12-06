@@ -7,6 +7,8 @@ are reference points for judging the RL defender later, not its teachers or oppo
 - jockeys: stays goal-side of the ball at half speed and never tackles. What positioning
   alone is worth.
 - presses: runs at the ball and tackles when it is close. What aggression is worth.
+- blends: jockeys goal-side until the ball is within 3 m, then presses. Closer to how a
+  person defends; used for filming clips, and a first step to the P6 baseline.
 """
 
 from collections.abc import Callable
@@ -25,6 +27,10 @@ JOCKEY_SHARE = 0.5
 """Share of top speed the jockeying bot moves at."""
 PRESS_TACKLE_DISTANCE = 0.6
 """The pressing bot tackles when the ball is this close to its centre, in metres."""
+BLEND_PRESS_RANGE = 3.0
+"""The blending bot switches from jockeying to pressing within this distance of the ball."""
+BLEND_JOCKEY_SHARE = 0.8
+"""Share of top speed the blending bot jockeys at, quicker than the jockeying bot."""
 
 
 def stands(state: State, config: Config) -> Intent:
@@ -45,5 +51,18 @@ def presses(state: State, config: Config) -> Intent:
     return Intent(move=to_ball.normalized(), tackle=state.possession == "attacker" and close)
 
 
-BOTS: dict[str, DefenderBot] = {"stands": stands, "jockeys": jockeys, "presses": presses}
+def blends(state: State, config: Config) -> Intent:
+    """Jockey goal-side (at 80% speed) until the ball is within 3 m, then press."""
+    if (state.ball.pos - state.defender.pos).length() <= BLEND_PRESS_RANGE:
+        return presses(state, config)
+    spot = state.ball.pos + (GOAL_CENTRE - state.ball.pos).normalized() * JOCKEY_GAP
+    return Intent(move=(spot - state.defender.pos).normalized() * BLEND_JOCKEY_SHARE)
+
+
+BOTS: dict[str, DefenderBot] = {
+    "stands": stands,
+    "jockeys": jockeys,
+    "presses": presses,
+    "blends": blends,
+}
 """The bots by name, as the runner picks them."""
