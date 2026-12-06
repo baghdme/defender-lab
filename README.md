@@ -74,6 +74,7 @@ pip install -e ".[dev,app]"
 python -m app.play                # play: defend 20 attacks (arrows/WASD, Shift, Space, P, R)
 python -m app.play --demo         # the physics demo scenes (add --slow for a weak computer)
 python -m tools.run --defender presses --attacks 1000 --cores 8   # headless, with a bot defending
+python -m app.play --replay replays\<file>.json --attack 3     # watch a recorded session again
 pytest                            # the tests
 python tools/progress.py          # redraw the progress picture and the roadmap table
 ```

@@ -9,10 +9,15 @@ R to restart the session, F3 for the debug overlay, Esc to quit.
 
 Every attack is seeded from the session seed and its number, so with the same seed and
 the same keys a session plays out the same way. Shots, tackles, goals, possession
-changes and results are written to logs/play.txt.
+changes and results are written to logs/play.txt, and every session is recorded to
+replays/ (both players' intents, every update) so any attack can be watched again with
+`python -m app.play --replay <file>`.
 """
 
+import subprocess
 import time
+from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 import pygame
@@ -39,8 +44,9 @@ from sim.attack import attack_setup, step_rng
 from sim.attacker import AttackerMemory, AttackPlan, attacker_intent
 from sim.config import Config
 from sim.events import Goal, Shot, Tackle
+from sim.replay import Recording, save_recording
 from sim.rules import Outcome, attack_outcome
-from sim.state import Intent, Intents, State
+from sim.state import Intent, Intents, State, state_hash
 from sim.step import step
 from sim.vec2 import Vec2
 
@@ -58,6 +64,25 @@ RESULT_WORDS = {
     "missed": "MISSED",
 }
 TEXT_COLOUR = (240, 245, 240)
+REPLAY_DIR = Path("replays")
+
+
+def code_version() -> str:
+    """The current git commit, stored in recordings; "unknown" outside a git checkout."""
+    try:
+        done = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5
+        )
+        return done.stdout.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+def new_recording(seed: int, version: str) -> tuple[Recording, Path]:
+    """An empty recording for a new session, and the file it is saved to."""
+    return Recording(
+        seed=seed, version=version
+    ), REPLAY_DIR / f"{datetime.now():%Y-%m-%d_%H-%M-%S}.json"
 
 
 def draw_text_centre(screen: pygame.Surface, font: pygame.font.Font, text: str, y: int) -> None:
@@ -93,10 +118,13 @@ def run_game(seed: int, slow: bool) -> None:
     score = SessionScore(attacks=20)
     log = PlayLog()
     tackle_button = PressLatch()
+    version = code_version()
+    recording, replay_path = new_recording(seed, version)
 
     def begin_attack() -> tuple[State, AttackPlan, np.random.Generator]:
         state, plan = attack_setup(seed, score.attack_number, config)
         log.write([f"--- {plan_text(score.attack_number, plan)}"])
+        recording.start_attack(score.attack_number)
         attack_events.clear()
         return state, plan, step_rng(seed, score.attack_number)
 
@@ -136,6 +164,7 @@ def run_game(seed: int, slow: bool) -> None:
         if restart:
             score.reset()
             log.write(["=== new session"])
+            recording, replay_path = new_recording(seed, version)
             curr, plan, rng = begin_attack()
             prev, memory = curr, AttackerMemory()
             phase, phase_ticks, paused = "ready", READY_TICKS, False
@@ -170,7 +199,9 @@ def run_game(seed: int, slow: bool) -> None:
 
             attacker, memory = attacker_intent(plan, memory, curr, config)
             player = Intent(move=held_move, tackle=tackle_button.take())
-            curr, events = step(curr, Intents(attacker=attacker, defender=player), rng, config)
+            intents = Intents(attacker=attacker, defender=player)
+            recording.add_step(intents)
+            curr, events = step(curr, intents, rng, config)
             total_steps += 1
             log.write(describe(prev, curr, events, config))
             for event in events:
@@ -188,6 +219,8 @@ def run_game(seed: int, slow: bool) -> None:
             outcome = attack_outcome(attack_events)
             if outcome is not None:
                 score.record(outcome)
+                recording.end_attack(outcome, state_hash(curr))
+                save_recording(recording, replay_path)
                 log.write([f"RESULT {RESULT_WORDS[outcome.reason]} ({outcome.winner} wins)"])
                 attack_events.clear()
                 phase, phase_ticks = "result", RESULT_TICKS

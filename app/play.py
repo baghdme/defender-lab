@@ -21,12 +21,14 @@ Run:
     python -m app.play            play a session of 20 attacks
     python -m app.play --seed 7   another session seed
     python -m app.play --demo     the physics demo scenes
+    python -m app.play --replay replays/<file> [--attack N]   watch a recorded session
     python -m app.play --slow     adds 50 ms to every frame, imitating a weak computer
 """
 
 import argparse
 import dataclasses
 import time
+from pathlib import Path
 
 import numpy as np
 import pygame
@@ -388,11 +390,17 @@ def main() -> None:
         "--demo", action="store_true", help="watch the physics demo scenes instead of playing"
     )
     parser.add_argument("--seed", type=int, default=0, help="session seed (default 0)")
+    parser.add_argument("--replay", type=Path, help="watch a recorded session from replays/")
+    parser.add_argument("--attack", type=int, help="with --replay: start at this attack")
     parser.add_argument(
         "--slow", action="store_true", help="add 50 ms to every frame to imitate a weak computer"
     )
     args = parser.parse_args()
-    if args.demo:
+    if args.replay is not None:
+        from app.replay_view import run_replay  # imported here: it imports from this module
+
+        run_replay(args.replay, args.attack)
+    elif args.demo:
         run_demo(args.slow)
     else:
         from app.game import run_game  # imported here: app.game imports from this module

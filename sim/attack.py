@@ -5,6 +5,7 @@ attack n of a session with seed s starts identically in both. The same seed, num
 and defender always give the same attack.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -47,10 +48,17 @@ def step_rng(seed: int, number: int) -> np.random.Generator:
     return np.random.default_rng([seed, number, 1])
 
 
-def play_attack(seed: int, number: int, defender: DefenderBot, config: Config) -> AttackResult:
+def play_attack(
+    seed: int,
+    number: int,
+    defender: DefenderBot,
+    config: Config,
+    on_step: Callable[[Intents], None] | None = None,
+) -> AttackResult:
     """Play attack `number` of the session with `seed`, with a bot defending.
 
-    It always ends: the time limit is one of the rules.
+    It always ends: the time limit is one of the rules. `on_step`, if given, is called
+    with each update's intents before the update, for example to record the attack.
     """
     state, plan = attack_setup(seed, number, config)
     rng = step_rng(seed, number)
@@ -59,6 +67,8 @@ def play_attack(seed: int, number: int, defender: DefenderBot, config: Config) -
     while True:
         attacker, memory = attacker_intent(plan, memory, state, config)
         intents = Intents(attacker=attacker, defender=defender(state, config))
+        if on_step is not None:
+            on_step(intents)
         state, events = step(state, intents, rng, config)
         history.extend(events)
         outcome = attack_outcome(history)
