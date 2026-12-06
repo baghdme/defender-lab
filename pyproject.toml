@@ -11,6 +11,11 @@ dependencies = [
 app = [
     "pygame-ce>=2.5",
 ]
+clips = [
+    "imageio>=2.36",
+    "imageio-ffmpeg>=0.5",
+    "pillow>=11",
+]
 dev = [
     "pytest>=9.2",
     "ruff==0.17.6",

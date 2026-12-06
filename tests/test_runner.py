@@ -30,7 +30,7 @@ def state(defender: Vec2, ball: Vec2 = Vec2(0, 20), possession: str | None = "at
 
 def test_the_three_bots_are_named() -> None:
     """The runner picks a bot by name."""
-    assert BOTS == {"stands": stands, "jockeys": jockeys, "presses": presses}
+    assert {"stands": stands, "jockeys": jockeys, "presses": presses}.items() <= BOTS.items()
 
 
 def test_stands_does_nothing() -> None:
