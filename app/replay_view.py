@@ -18,19 +18,18 @@ from app.game import RESULT_WORDS, code_version, draw_text_centre
 from app.interpolate import interpolate
 from app.play import (
     FRAME_CAP,
-    LUNGE_TICKS,
     WINDOW_SIZE,
     draw_banner,
-    draw_lunge,
     overlay_lines,
     plan_text,
 )
 from app.render import draw_frame
+from app.sprites import Animator
 from app.timestep import advance
 from app.view import View
 from sim.attack import attack_setup
 from sim.config import Config
-from sim.events import Event, Tackle
+from sim.events import Event
 from sim.replay import load_recording, replay_steps
 from sim.rules import attack_outcome
 from sim.state import state_hash
@@ -78,7 +77,8 @@ def run_replay(path: Path, start_attack: int | None) -> None:
     prev = curr
     history: list[Event] = []
     verdict_ticks, verdict = 0, ""
-    lunge_until, lunge_toward, lunge_outcome, total = 0, None, "missed", 0
+    total = 0
+    animator = Animator()
 
     while running and attack is not None:
         skip = False
@@ -103,6 +103,7 @@ def run_replay(path: Path, start_attack: int | None) -> None:
         accumulator = frame.accumulator
         updates = 0 if paused else frame.steps * (FAST if fast else 1)
 
+        shown_seconds = 0.0
         for _ in range(updates):
             if verdict_ticks > 0:
                 verdict_ticks -= 1
@@ -123,10 +124,8 @@ def run_replay(path: Path, start_attack: int | None) -> None:
             curr, events = nxt
             total += 1
             history.extend(events)
-            for e in events:
-                if isinstance(e, Tackle):
-                    lunge_until, lunge_outcome = total + LUNGE_TICKS, e.outcome
-                    lunge_toward = prev.ball.pos - prev.defender.pos
+            animator.on_events(prev, events)
+            shown_seconds += config.dt
 
         if skip:
             index += 1
@@ -141,9 +140,8 @@ def run_replay(path: Path, start_attack: int | None) -> None:
             lines = overlay_lines(
                 curr, frame, frame_limiter.get_fps(), total, now - started, config, None, None
             )
-        draw_frame(screen, view, config, shown, font, lines)
-        if total < lunge_until and lunge_toward is not None:
-            draw_lunge(screen, view, shown, lunge_toward, lunge_outcome, config)
+        animator.update(shown, shown_seconds)
+        draw_frame(screen, view, config, shown, font, lines, animator=animator)
         mode = "PAUSED" if paused else "4x" if fast else "1x"
         draw_text_centre(screen, board_font, f"REPLAY  {plan_text(attack.number, plan)}  {mode}", 6)
         if warning and now - started < WARNING_SECONDS:

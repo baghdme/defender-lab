@@ -3,7 +3,8 @@
 The game (app/game.py) is a session of 20 attacks: you defend (blue) against the
 scripted attacker. Arrows or WASD to move, Shift to jockey at half speed, Space to
 tackle, P to pause, R to restart, F3 for the debug overlay, Esc to quit. A tackle shows
-as a short lunge line: green won, yellow poked loose, red missed.
+as a slide: the leg shoots out at the ball in green (won), yellow (poked loose)
+or red (missed).
 
 The demo plays four scenes in turn, by itself:
 
@@ -36,6 +37,7 @@ import pygame
 from app.controls import move_from_keys
 from app.interpolate import interpolate
 from app.render import draw_frame
+from app.sprites import Animator
 from app.timestep import Advance, advance
 from app.view import View
 from sim.attacker import AttackPlan
@@ -240,17 +242,6 @@ def draw_banner(screen: pygame.Surface, view: View, font: pygame.font.Font, word
     screen.blit(text, text.get_rect(center=box.center))
 
 
-LUNGE_TICKS = 12
-"""How long a tackle's lunge line stays on screen, in updates (0.2 s)."""
-LUNGE_COLOURS = {
-    "won": (60, 220, 90),
-    "loose": (245, 200, 40),
-    "missed": (235, 70, 60),
-}
-"""Lunge line colour by tackle outcome: green won, yellow poked loose, red missed."""
-LUNGE_WIDTH_PX = 6
-
-
 def keyboard_move(pressed: pygame.key.ScancodeWrapper) -> Vec2:
     """The defender's wish to move from the keys held right now."""
     return move_from_keys(
@@ -259,20 +250,6 @@ def keyboard_move(pressed: pygame.key.ScancodeWrapper) -> Vec2:
         left=pressed[pygame.K_LEFT] or pressed[pygame.K_a],
         right=pressed[pygame.K_RIGHT] or pressed[pygame.K_d],
         jockey=pressed[pygame.K_LSHIFT] or pressed[pygame.K_RSHIFT],
-    )
-
-
-def draw_lunge(
-    screen: pygame.Surface, view: View, state: State, toward: Vec2, outcome: str, config: Config
-) -> None:
-    """A short thick line from the defender toward where the ball was when they tackled."""
-    reach = min(toward.length(), config.tackle_reach)
-    start = state.defender.pos
-    end = start + toward.normalized() * reach
-    colour = LUNGE_COLOURS[outcome]
-    a, b = view.world_to_screen(start), view.world_to_screen(end)
-    pygame.draw.line(
-        screen, colour, (round(a[0]), round(a[1])), (round(b[0]), round(b[1])), LUNGE_WIDTH_PX
     )
 
 
@@ -301,9 +278,7 @@ def run_demo(slow: bool) -> None:
 
     scene = 0
     prev = curr = start_state(config)
-    lunge_until = 0
-    lunge_toward = Vec2(0, 0)
-    lunge_outcome = "missed"
+    animator = Animator()
     last_goal: Goal | None = None
     last_tackle: Tackle | None = None
     banner_until = 0
@@ -330,6 +305,7 @@ def run_demo(slow: bool) -> None:
         last = now
         accumulator = frame.accumulator
 
+        shown_seconds = 0.0
         for _ in range(frame.steps):
             prev = curr
             if frozen_ticks > 0:
@@ -340,6 +316,8 @@ def run_demo(slow: bool) -> None:
                     prev = curr = start_scene(curr, scene, config, round_number % 2 == 0)
                 continue
             curr, events = step(curr, demo_intents(curr, scene), rng, config)
+            animator.on_events(prev, events)
+            shown_seconds += config.dt
             total_steps += 1
             for event in events:
                 if isinstance(event, Goal):
@@ -347,9 +325,6 @@ def run_demo(slow: bool) -> None:
                     banner_until = total_steps + GOAL_BANNER_TICKS
                 elif isinstance(event, Tackle):
                     last_tackle = event
-                    lunge_until = total_steps + LUNGE_TICKS
-                    lunge_toward = prev.ball.pos - prev.defender.pos
-                    lunge_outcome = event.outcome
             if curr.possession == "defender":
                 frozen_ticks = BALL_WON_FREEZE_TICKS
                 continue
@@ -367,9 +342,8 @@ def run_demo(slow: bool) -> None:
                 curr, frame, fps, total_steps, now - started, config, last_goal, last_tackle
             )
         shown = interpolate(prev, curr, frame.alpha)
-        draw_frame(screen, view, config, shown, font, lines)
-        if total_steps < lunge_until:
-            draw_lunge(screen, view, shown, lunge_toward, lunge_outcome, config)
+        animator.update(shown, shown_seconds)
+        draw_frame(screen, view, config, shown, font, lines, animator=animator)
         if frozen_ticks > 0:
             draw_banner(screen, view, banner_font, "BALL WON")
         elif total_steps < banner_until:

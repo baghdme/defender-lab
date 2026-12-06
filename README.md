@@ -52,7 +52,7 @@ Details: [spec](docs/SPEC.md) · [decisions and reasons](docs/DECISIONS.md)
 | P2 | Physics | ✅ Done |
 | P3 | Dribbling and tackling | ✅ Done |
 | P4 | Playable 1v1 | ✅ Done |
-| P5 | Headless and replay | 🟡 In progress |
+| P5 | Headless and replay | ✅ Done |
 | M1 | Engine v1 | ⬜ Not started |
 | P6 | Baseline RL defender | ⬜ Not started |
 | P7 | Style sliders | ⬜ Not started |
