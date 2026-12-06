@@ -64,6 +64,13 @@ class SessionScore:
             f"Defended {self.defended}   Conceded {self.conceded}   Missed {self.missed}"
         )
 
+    def _own_goals_note(self) -> str:
+        """The note after the conceded count, such as ' (1 own goal)', or '' if none."""
+        own = self.by_reason["own goal"]
+        if own == 0:
+            return ""
+        return f" ({own} own goal{'s' if own > 1 else ''})"
+
     def summary(self) -> list[str]:
         """The lines of the end-of-session summary."""
         how = ", ".join(
@@ -72,7 +79,7 @@ class SessionScore:
         )
         return [
             f"Defended {self.defended} of {self.attacks}",
-            f"Conceded {self.conceded}",
+            f"Conceded {self.conceded}" + self._own_goals_note(),
             f"Missed chances {self.missed}",
             f"How: {how}",
             "Enter: play another session   Esc: quit",

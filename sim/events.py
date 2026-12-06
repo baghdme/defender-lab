@@ -13,9 +13,12 @@ class Goal:
 
     Attributes:
         tick: The tick of the state `step()` returned, the update the goal happened in.
+        last_touch: Who touched the ball last before it went in: "attacker",
+            "defender" (an own goal) or None.
     """
 
     tick: int
+    last_touch: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

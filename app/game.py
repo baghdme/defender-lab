@@ -49,6 +49,7 @@ RESULT_TICKS = 90
 """How long the result is shown after an attack ends, in updates (1.5 s)."""
 RESULT_WORDS = {
     "goal": "GOAL",
+    "own goal": "OWN GOAL",
     "ball won": "BALL WON",
     "wide": "WIDE",
     "out": "OUT",

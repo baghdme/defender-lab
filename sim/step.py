@@ -257,7 +257,7 @@ def step(
     new_state = dataclasses.replace(new_state, last_touch=last_touch)
 
     if crossed_goal_line(swept.path, config):
-        events.append(Goal(tick=tick))
+        events.append(Goal(tick=tick, last_touch=last_touch))
     line = crossed_line(swept.path, config)
     if line is not None:
         events.append(Out(tick=tick, line=line, last_touch=last_touch))
