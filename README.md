@@ -70,6 +70,38 @@ Details: [spec](docs/SPEC.md) · [decisions and reasons](docs/DECISIONS.md)
 | Gate | Pick extensions | ⬜ Not started |
 <!-- roadmap:end -->
 
+## Play it
+
+You are the defender. The computer attacks your goal 20 times; stop it scoring.
+
+Needs [Python 3.13](https://www.python.org/downloads/) and Git. In a terminal:
+
+```
+git clone https://github.com/baghdme/defender-lab.git
+cd defender-lab
+python -m venv .venv
+.venv\Scripts\activate            # Windows; on macOS or Linux: source .venv/bin/activate
+pip install -e ".[app]"
+python -m app.play
+```
+
+Next time, only the `cd`, `activate` and `python -m app.play` lines are needed.
+
+| Key | Does |
+|---|---|
+| Arrows or WASD | Move |
+| Shift (hold) | Jockey: move at half speed, to stay goal-side and not get skipped past |
+| Space | Tackle: works when the ball is within about a metre, best from the front. Miss and you are off balance for a moment |
+| P | Pause |
+| R | Restart the session |
+| F3 | Debug overlay |
+| Esc | Quit |
+
+**How an attack ends.** You defend it if you win the ball, the ball goes out, or the
+attacker runs out of time (20 s). You concede if it goes in, even off you. If the
+attacker gets past you and shoots wide, it counts as a miss for both. After 20 attacks a
+summary shows how you did; Enter plays again.
+
 ## Run it
 
 Requires Python 3.13.
