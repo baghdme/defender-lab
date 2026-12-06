@@ -10,6 +10,7 @@ memory of which phase the move is in, and the state go in; a wish and the next m
 come out.
 """
 
+import dataclasses
 import math
 from dataclasses import dataclass
 
@@ -62,6 +63,9 @@ WIDE_TARGET_Y = 14.0
 """How far up the pitch the go-wide target point is, in metres."""
 ARRIVED = 2.0
 """Within this distance of its approach target with no trigger, it goes at goal."""
+SETTLE_TIME = 1.0
+"""After winning the ball back, it dribbles this long before the shooting rule applies
+(except within `ALWAYS_SHOOT`), instead of shooting in a panic, in seconds."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,10 +98,15 @@ class AttackerMemory:
         phase: "approach" (before the trigger), "action" (doing the move) or "finish"
             (going at goal).
         ticks: Updates spent in the current phase.
+        had_ball: Whether it had the ball on the last update. It starts the attack with
+            the ball, so this starts True.
+        settle: Updates left before it may shoot after winning the ball back.
     """
 
     phase: str = "approach"
     ticks: int = 0
+    had_ball: bool = True
+    settle: int = 0
 
 
 def start_attack(rng: np.random.Generator, config: Config) -> State:
@@ -142,13 +151,13 @@ def _distance_to_segment(point: Vec2, start: Vec2, end: Vec2) -> float:
     return (point - (start + along * share)).length()
 
 
-def _shot(state: State) -> Shoot | None:
+def _shot(state: State, settled: bool = True) -> Shoot | None:
     """The shot to take now, if the shooting rule says so.
 
     Within `SHOOT_RANGE` it shoots when the line from the ball to the target corner is
     clear of the defender, or the defender is within `PRESSURE_DISTANCE`; within
     `ALWAYS_SHOOT` it always shoots. It aims at the corner further from the defender's
-    path, at full power.
+    path, at full power. While not `settled`, it only shoots within `ALWAYS_SHOOT`.
     """
     distance = (GOAL_CENTRE - state.attacker.pos).length()
     if distance > SHOOT_RANGE:
@@ -157,7 +166,7 @@ def _shot(state: State) -> Shoot | None:
     gaps = [_distance_to_segment(state.defender.pos, state.ball.pos, c) for c in corners]
     target, gap = max(zip(corners, gaps), key=lambda pair: pair[1])
     pressed = (state.defender.pos - state.attacker.pos).length() <= PRESSURE_DISTANCE
-    if distance <= ALWAYS_SHOOT or gap > CLEAR_LINE or pressed:
+    if distance <= ALWAYS_SHOOT or (settled and (gap > CLEAR_LINE or pressed)):
         return Shoot(target=target, power=1.0)
     return None
 
@@ -200,30 +209,36 @@ def attacker_intent(
     With the ball it plays the plan: it heads for the move's target until the defender
     comes within the trigger distance, then does the move's action for its set time,
     then goes at goal; reaching its target untriggered, it goes at goal from there.
-    Throughout, it shoots when the shooting rule says so. Without the
-    ball it runs at a slow loose ball and otherwise stands still.
+    Throughout, it shoots when the shooting rule says so, but for 1 s after winning the
+    ball back only within 10 m. Without the ball it runs at a slow loose ball and
+    otherwise stands still.
     """
     if state.possession != "attacker":
+        lost = dataclasses.replace(memory, had_ball=False)
         loose_and_slow = state.possession is None and state.ball.vel.length() < CHASE_SPEED_LIMIT
         if loose_and_slow:
-            return Intent(move=(state.ball.pos - state.attacker.pos).normalized()), memory
-        return Intent(), memory
+            return Intent(move=(state.ball.pos - state.attacker.pos).normalized()), lost
+        return Intent(), lost
+
+    settle = memory.settle if memory.had_ball else round(SETTLE_TIME / config.dt)
 
     near = (state.defender.pos - state.attacker.pos).length() <= plan.trigger
     if memory.phase == "approach" and near and plan.move != "straight":
-        memory = AttackerMemory(phase="action", ticks=0)
+        memory = dataclasses.replace(memory, phase="action", ticks=0)
     arrived = (_approach_target(plan) - state.attacker.pos).length() <= ARRIVED
     if memory.phase == "approach" and arrived:
-        memory = AttackerMemory(phase="finish", ticks=0)
+        memory = dataclasses.replace(memory, phase="finish", ticks=0)
 
     wish: Vec2 | None = None
     if memory.phase == "action":
         wish = _action_wish(plan, memory.ticks, state.attacker, config)
         if wish is None:
-            memory = AttackerMemory(phase="finish", ticks=0)
+            memory = dataclasses.replace(memory, phase="finish", ticks=0)
     if wish is None:
         target = _approach_target(plan) if memory.phase == "approach" else FINISH_TARGET
         wish = (target - state.attacker.pos).normalized()
 
-    next_memory = AttackerMemory(phase=memory.phase, ticks=memory.ticks + 1)
-    return Intent(move=wish, shoot=_shot(state)), next_memory
+    next_memory = AttackerMemory(
+        phase=memory.phase, ticks=memory.ticks + 1, had_ball=True, settle=max(0, settle - 1)
+    )
+    return Intent(move=wish, shoot=_shot(state, settled=settle == 0)), next_memory
