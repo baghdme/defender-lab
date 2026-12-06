@@ -504,6 +504,7 @@ Seeded, inside these ranges, so every attack is a fair 1v1:
 | What happens | Result |
 |---|---|
 | Goal | attacker wins |
+| Goal off the defender (last touch theirs) | attacker wins, shown as OWN GOAL and counted as conceded. Found by Mohamad: a poke bounced off him into his own goal. |
 | Ball won: the defender gains possession | defender wins, at once |
 | Ball goes out off the attacker (including a shot going wide) | defender wins, except: |
 | Out off the attacker over any line within 2 s of a shot the defender did not contest | nobody wins: a missed chance (MISSED). Found by Mohamad: beaten, then the attacker missed an open goal (once wide, once off a post and out over a touchline), and it counted as defended. A defender touch in between makes it the defender's. |
@@ -532,7 +533,7 @@ must brake normally near the lines instead of stopping instantly at them (the ed
 | `BallWon` | New event. `tick`. |
 | `Out` | New event. `tick` and `last_touch`. |
 | `Timeout` | New event. `tick`. |
-| `Outcome` | New. `winner` ("attacker", "defender" or "nobody") and `reason` ("goal", "ball won", "out", "wide", "missed", "time"). `attack_outcome` reads all the events of the attack so far, so a wide ball can be judged by the shot before it. |
+| `Outcome` | New. `winner` ("attacker", "defender" or "nobody") and `reason` ("goal", "own goal", "ball won", "out", "wide", "missed", "time"). `attack_outcome` reads all the events of the attack so far, so a wide ball can be judged by the shot before it. |
 
 ### Session (`app/`)
 

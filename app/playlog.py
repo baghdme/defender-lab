@@ -44,7 +44,8 @@ def describe(before: State, after: State, events: Events, config: Config) -> lis
             chances = f"{event.win_chance:.0%} win, {event.loose_chance:.0%} loose"
             lines.append(f"{when}  TACKLE {event.outcome} ({chances})")
         elif isinstance(event, Goal):
-            lines.append(f"{when}  GOAL")
+            own = " (own goal: last touch defender)" if event.last_touch == "defender" else ""
+            lines.append(f"{when}  GOAL{own}")
         elif isinstance(event, Out):
             lines.append(f"{when}  OUT over the {event.line}, last touch {event.last_touch}")
     kicked = any(isinstance(e, (Shot, Tackle)) for e in events)

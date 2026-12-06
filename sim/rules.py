@@ -20,7 +20,8 @@ class Outcome:
 
     Attributes:
         winner: "attacker", "defender" or "nobody".
-        reason: "goal", "ball won", "wide" (out over the goal line off the attacker),
+        reason: "goal", "own goal" (in off the defender: still conceded), "ball won",
+            "wide" (out over the goal line off the attacker),
             "missed" (the same after a shot the defender did not contest), "out" or
             "time".
     """
@@ -42,8 +43,10 @@ def attack_outcome(events: Sequence[Event]) -> Outcome | None:
     defender touch in between makes the last touch theirs, so it is the defender's.
     Otherwise, out over the goal line off the attacker is "wide".
     """
-    if any(isinstance(e, Goal) for e in events):
-        return Outcome("attacker", "goal")
+    for event in events:
+        if isinstance(event, Goal):
+            own = event.last_touch == "defender"
+            return Outcome("attacker", "own goal" if own else "goal")
     last_shot: Shot | None = None
     for event in events:
         if isinstance(event, Shot):
