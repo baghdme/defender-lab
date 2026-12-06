@@ -214,8 +214,14 @@ def test_the_shot_event_says_whether_it_was_contested() -> None:
 @pytest.mark.parametrize(
     ("history", "outcome"),
     [
-        ((Shot(1, contested=False), Out(9, "goal line", "attacker")), Outcome("nobody", "missed")),
-        ((Shot(1, contested=True), Out(9, "goal line", "attacker")), Outcome("defender", "wide")),
+        (
+            (Shot(1, contested=False), Out(9, "goal line", "attacker", from_shot=True)),
+            Outcome("nobody", "missed"),
+        ),
+        (
+            (Shot(1, contested=True), Out(9, "goal line", "attacker", from_shot=True)),
+            Outcome("defender", "wide"),
+        ),
         ((Out(9, "goal line", "attacker"),), Outcome("defender", "wide")),
         ((Shot(1, contested=False), Out(9, "touchline", "defender")), Outcome("defender", "out")),
     ],
@@ -231,20 +237,53 @@ def test_a_wide_shot_counts_only_if_the_defender_contested_it(
 @pytest.mark.parametrize(
     ("history", "outcome"),
     [
-        ((Shot(1, contested=False), Out(60, "touchline", "attacker")), Outcome("nobody", "missed")),
-        ((Shot(1, contested=False), Out(60, "far edge", "attacker")), Outcome("nobody", "missed")),
-        ((Shot(1, contested=False), Out(200, "touchline", "attacker")), Outcome("defender", "out")),
-        ((Shot(1, contested=True), Out(60, "touchline", "attacker")), Outcome("defender", "out")),
+        (
+            (Shot(1, contested=False), Out(150, "touchline", "attacker", from_shot=True)),
+            Outcome("nobody", "missed"),
+        ),
+        (
+            (Shot(1, contested=False), Out(60, "far edge", "attacker", from_shot=True)),
+            Outcome("nobody", "missed"),
+        ),
+        (
+            (Shot(1, contested=False), Out(200, "touchline", "attacker", from_shot=False)),
+            Outcome("defender", "out"),
+        ),
+        (
+            (Shot(1, contested=True), Out(60, "touchline", "attacker", from_shot=True)),
+            Outcome("defender", "out"),
+        ),
     ],
-    ids=["off the post, over the touchline", "over the far edge", "2 s later", "contested"],
+    ids=["off the post, over the touchline", "over the far edge", "played since", "contested"],
 )
-def test_an_uncontested_shot_going_out_anywhere_soon_after_is_a_missed_chance(
+def test_an_uncontested_shot_going_out_before_anyone_plays_it_is_a_missed_chance(
     history: tuple, outcome: Outcome
 ) -> None:
-    """Found by Mohamad: beaten, the shot hit a post and rolled out over a touchline, and
-    it counted as defended. Within 2 s of an uncontested shot, out anywhere off the
-    attacker is a missed chance; a defender touch in between makes it the defender's."""
+    """Found by Mohamad, twice: beaten, the shot hit a post and rolled out over a
+    touchline (once after 2.5 s). However long it rolls, while nobody has played the ball
+    since the shot, an uncontested shot going out is a missed chance. If it was played
+    since (touched, controlled, tackled, or off a player), the normal out rule applies."""
     assert attack_outcome(history) == outcome
+
+
+def test_the_shot_flight_survives_a_post_but_ends_on_a_player() -> None:
+    """Off a post the ball is still the shot; off the defender's body it has been played."""
+    off_post = State(0, ball(3.66, 1.0, vy=-20), body(-20, 30), body(-20, 10), shot_in_flight=True)
+    after_post = run(off_post, 6)[-1][0]
+    assert after_post.ball.vel.y > 0  # bounced back off the post
+    assert after_post.shot_in_flight
+
+    at_player = State(0, ball(0, 10.7, vy=-20), body(20, 33), body(0, 10), shot_in_flight=True)
+    after_player = run(at_player, 3)[-1][0]
+    assert not after_player.shot_in_flight
+
+
+def test_a_shot_starts_the_flight() -> None:
+    """Through step(): right after a shot, the ball is in the shot's flight."""
+    state = State(0, ball(0, 15.5), body(0, 16), body(0, 25), possession="attacker")
+    shoot = Intents(Intent(shoot=Shoot(Vec2(2, 0), 1.0)), Intent())
+    (after, _), *_ = run(state, 1, shoot)
+    assert after.shot_in_flight
 
 
 # --- Own goals (added after Mohamad's session: a poke bounced off him into his own goal) ---

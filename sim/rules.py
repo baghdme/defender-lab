@@ -9,10 +9,6 @@ from dataclasses import dataclass
 
 from sim.events import BallWon, Event, Goal, Out, Shot, Timeout
 
-MISSED_WINDOW = 120
-"""Updates after an uncontested shot (2 s at 60 updates a second) within which the ball
-going out off the attacker is a missed chance, wherever it goes out."""
-
 
 @dataclass(frozen=True, slots=True)
 class Outcome:
@@ -37,11 +33,12 @@ def attack_outcome(events: Sequence[Event]) -> Outcome | None:
     A goal wins over anything else. Ball won, out (off either player: in a 1v1 with no
     keeper, putting it out stops the attack) and the time limit are defender wins.
 
-    A missed chance, which nobody wins: the ball goes out off the attacker within
-    `MISSED_WINDOW` of a shot the defender did not contest, over any line (off a post
-    and out over a touchline too). The defender was beaten and the attacker missed. A
-    defender touch in between makes the last touch theirs, so it is the defender's.
-    Otherwise, out over the goal line off the attacker is "wide".
+    A missed chance, which nobody wins: the ball goes out, over any line, before anyone
+    has played it since a shot the defender did not contest (off a post and out over a
+    touchline too, however long it rolls). The defender was beaten and the attacker
+    missed. If anyone played it in between (a block, a clearance, the attacker's own
+    rebound), the normal rules apply. Otherwise, out over the goal line off the attacker
+    is "wide".
     """
     for event in events:
         if isinstance(event, Goal):
@@ -55,8 +52,7 @@ def attack_outcome(events: Sequence[Event]) -> Outcome | None:
             return Outcome("defender", "ball won")
         elif isinstance(event, Out):
             if event.last_touch == "attacker":
-                soon = last_shot is not None and event.tick - last_shot.tick <= MISSED_WINDOW
-                if soon and last_shot is not None and not last_shot.contested:
+                if event.from_shot and last_shot is not None and not last_shot.contested:
                     return Outcome("nobody", "missed")
                 if event.line == "goal line":
                     return Outcome("defender", "wide")

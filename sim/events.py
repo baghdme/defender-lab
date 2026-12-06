@@ -62,11 +62,13 @@ class Out:
         tick: The tick of the state `step()` returned.
         line: "touchline", "far edge" or "goal line" (outside the posts).
         last_touch: Who touched the ball last: "attacker", "defender" or None.
+        from_shot: True if nobody had played the ball since a shot (posts aside).
     """
 
     tick: int
     line: str
     last_touch: str | None
+    from_shot: bool = False
 
 
 @dataclass(frozen=True, slots=True)
