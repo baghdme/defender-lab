@@ -47,3 +47,32 @@ def test_tackle_goal_and_possession_changes_each_get_a_line() -> None:
 def test_nothing_happening_gives_no_lines() -> None:
     """No events and no change of possession: nothing to write."""
     assert describe(state(1, "attacker"), state(2, "attacker"), (), CONFIG) == []
+
+
+def test_a_sudden_change_near_the_other_player_is_logged_as_a_deflection() -> None:
+    """The ball jumps from 8 to 15 m/s next to the defender while the attacker has it."""
+    before = state(10, "attacker", ball_vel=Vec2(0, -8))
+    defender_on_ball = Body(pos=Vec2(0, 16.0), vel=Vec2(0, 5), radius=CONFIG.player_radius)
+    after = State(
+        tick=11,
+        ball=Body(pos=Vec2(0, 16.6), vel=Vec2(0, 15), radius=CONFIG.ball_radius),
+        attacker=before.attacker,
+        defender=defender_on_ball,
+        possession="attacker",
+    )
+    assert describe(before, after, (), CONFIG) == [
+        "t=0.18 s  ball deflected off the defender, 8.0 -> 15.0 m/s"
+    ]
+
+
+def test_a_dribble_touch_is_not_a_deflection() -> None:
+    """A touch by the player who has the ball, with nobody else near, writes nothing."""
+    before = state(10, "attacker", ball_vel=Vec2(0, -4))
+    after = State(
+        tick=11,
+        ball=Body(pos=Vec2(0, 16.4), vel=Vec2(0, -9.2), radius=CONFIG.ball_radius),
+        attacker=before.attacker,
+        defender=before.defender,
+        possession="attacker",
+    )
+    assert describe(before, after, (), CONFIG) == []
