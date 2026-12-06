@@ -52,7 +52,7 @@ Details: [spec](docs/SPEC.md) · [decisions and reasons](docs/DECISIONS.md)
 | P2 | Physics | ✅ Done |
 | P3 | Dribbling and tackling | ✅ Done |
 | P4 | Playable 1v1 | ✅ Done |
-| P5 | Headless and replay | ⬜ Not started |
+| P5 | Headless and replay | 🟡 In progress |
 | M1 | Engine v1 | ⬜ Not started |
 | P6 | Baseline RL defender | ⬜ Not started |
 | P7 | Style sliders | ⬜ Not started |
@@ -73,6 +73,22 @@ pip install -e ".[dev,app]"
 
 python -m app.play                # play: defend 20 attacks (arrows/WASD, Shift, Space, P, R)
 python -m app.play --demo         # the physics demo scenes (add --slow for a weak computer)
+python -m tools.run --defender presses --attacks 1000 --cores 8   # headless, with a bot defending
 pytest                            # the tests
 python tools/progress.py          # redraw the progress picture and the roadmap table
 ```
+
+## Speed
+
+The simulation runs headless at about **13,000 steps per second on one core**, roughly
+200 times faster than real time, and about **36,000 steps per second** on a 4-core laptop
+(Intel i7-1185G7, 8 threads) with `--cores 8`. An attack lasts about 300 steps (5 s of
+game time). No speed tricks are used, so `sim/` stays plain Python.
+
+Benchmark defenders, 1,000 attacks each (seed 0):
+
+| Bot | Defended | Conceded | Missed chances |
+|---|---|---|---|
+| stands (does nothing) | 67 | 676 | 257 |
+| jockeys (goal-side, never tackles) | 255 | 578 | 167 |
+| presses (charges and tackles) | 665 | 290 | 45 |

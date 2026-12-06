@@ -640,8 +640,8 @@ Drawing only; the simulation does not change.
 
 ### Done when
 
-- [ ] The README states the measured steps per second of the runner.
-- [ ] The same seed gives the same runner summary, and `--cores 4` gives the same summary
+- [x] The README states the measured steps per second of the runner.
+- [x] The same seed gives the same runner summary, and `--cores 4` gives the same summary
   as one core.
 - [ ] A recorded session (a bot defender with random tackle presses) replays with every
   attack's hash matching; a session file stays under 1 MB.
