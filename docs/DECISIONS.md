@@ -78,6 +78,8 @@ that replaces it, so the reasoning stays on record.
 | 2026-12-07 | **Replays record both players' intents and a hash per attack**, automatically, with a viewer | Lets a strange moment be watched exactly instead of guessed from a log; checks determinism over whole games; recording the attacker too keeps replays valid when its script changes; clips for showing are rendered from them; human games may later help the RL defender (imitation). |
 | 2026-12-07 | **Animated players before M1** (drawing only) | Dots do not read as football in a clip; a visible tackle pose helps players and viewers. |
 | 2026-12-07 | **M1 shows a short README GIF plus a 60 s video**, rendered from replays; the repo stays private until M2 | A 60 s GIF is too large to load well; the first public version should already show the trained, controllable defender. |
+| 2026-12-07 | **Clips are played by bots and picked by a highlight finder**, not recorded from human play: a `blends` bot (jockeys, presses within 3 m) defends, attacks are labelled from their events | Thousands of attacks in a minute to choose from, and every clip re-renders from a seed and an attack number (for example after a redesign). `blends` is also the strongest bot (79% defended), a higher bar for the RL defender. |
+| 2026-12-07 | **Clip camera frames the ball and both players**, caption at the top; GIF at 15 fps with one shared palette; MP4 at imageio quality 5 | A fixed or single-point camera lost players off-screen; at the bottom the caption hid the net. A palette per frame turned the small players grey and doubled the size. Quality 5 looks the same as 8 for flat colours: 2 MB instead of 17.5 MB for 60 s. |
 
 ## Tooling and workflow
 
