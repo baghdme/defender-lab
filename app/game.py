@@ -53,6 +53,7 @@ RESULT_WORDS = {
     "wide": "WIDE",
     "out": "OUT",
     "time": "TIME",
+    "missed": "MISSED",
 }
 TEXT_COLOUR = (240, 245, 240)
 
@@ -108,8 +109,10 @@ def run_game(seed: int, slow: bool) -> None:
     def begin_attack() -> tuple[State, AttackPlan, np.random.Generator]:
         state, plan = attack_setup(seed, score.attack_number, config)
         log.write([f"--- {plan_text(score.attack_number, plan)}"])
+        attack_events.clear()
         return state, plan, step_rng(seed, score.attack_number)
 
+    attack_events: list = []
     curr, plan, rng = begin_attack()
     prev = curr
     memory = AttackerMemory()
@@ -193,10 +196,12 @@ def run_game(seed: int, slow: bool) -> None:
                     lunge_until = total_steps + LUNGE_TICKS
                     lunge_toward = prev.ball.pos - prev.defender.pos
                     lunge_outcome = event.outcome
-            outcome = attack_outcome(events)
+            attack_events.extend(events)
+            outcome = attack_outcome(attack_events)
             if outcome is not None:
                 score.record(outcome)
                 log.write([f"RESULT {RESULT_WORDS[outcome.reason]} ({outcome.winner} wins)"])
+                attack_events.clear()
                 phase, phase_ticks = "result", RESULT_TICKS
 
         shown = curr if phase != "play" else interpolate(prev, curr, frame.alpha)

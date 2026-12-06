@@ -9,7 +9,7 @@ from sim.config import Config
 from sim.dribble import moving_away, touch
 from sim.events import BallWon, Event, Events, Goal, Out, Shot, Tackle, Timeout
 from sim.goal import crossed_goal_line, crossed_line
-from sim.shoot import shoot_ball
+from sim.shoot import contested, shoot_ball
 from sim.state import Body, Intent, Intents, State
 from sim.sweep import obstacles, sweep_ball
 from sim.tackle import attempt_tackle, loose_chance, tackle_chance
@@ -209,10 +209,11 @@ def step(
     shoot = intents.attacker.shoot
     at_feet = (ball.pos - attacker.pos).length() <= config.reach
     if shoot is not None and owns == "attacker" and at_feet:
+        was_contested = contested(ball, attacker, defender, config)
         ball = shoot_ball(ball, attacker, defender, shoot, rng, config)
         owns = None
         last_touch = "attacker"
-        events.append(Shot(tick=tick))
+        events.append(Shot(tick=tick, contested=was_contested))
 
     if owns is not None:
         owner = attacker if owns == "attacker" else defender

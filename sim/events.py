@@ -42,9 +42,13 @@ class Shot:
 
     Attributes:
         tick: The tick of the state `step()` returned.
+        contested: Whether the defender contested it: within the pressure range of the
+            shooter, or that close to the line from the ball to the middle of the goal
+            and between them. A wide shot only counts for the defender if it was.
     """
 
     tick: int
+    contested: bool = False
 
 
 @dataclass(frozen=True, slots=True)
