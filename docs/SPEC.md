@@ -464,6 +464,9 @@ shoots. It aims at the corner further from the defender, at full power.
 - The wide run goes straight across the pitch and ends 26 m from the middle; stop and
   turn turns back mostly sideways (70°) for 0.7 s. Both keep the ball off the lines.
 - A move that reaches its target without being triggered goes at goal from there.
+- After winning the ball back it settles for 1 s (keeps dribbling) before the shooting
+  rule applies, except within 10 m. Found by Mohamad: right after a poke the defender
+  was always within 1.5 m, so it always shot at once.
 
 Against a defender who stands still, it dribbles the ball out in about 1% of attacks.
 
@@ -484,7 +487,7 @@ Seeded, inside these ranges, so every attack is a fair 1v1:
 | Goal | attacker wins |
 | Ball won: the defender gains possession | defender wins, at once |
 | Ball goes out off the attacker (including a shot going wide) | defender wins |
-| Ball goes out off the defender | nobody wins |
+| Ball goes out off the defender | defender wins: in a 1v1 with no keeper, putting it out stops the attack |
 | Time limit reached | defender wins |
 
 - **Out** is the ball's centre crossing a line of the area (not between the posts, which
@@ -545,6 +548,8 @@ To consider later:
 - A gamepad (analog stick), alongside the keyboard.
 - Playing as the attacker against the RL defender.
 - Play on after the ball is won, until the defender clears it (needs a clearance action).
+- Corners: out off the defender over the goal line (a corner in real football) counted
+  as neutral instead of a defender win.
 - A real slide tackle as a second, riskier tackle: longer reach, the body slides, longer
   on the ground after a miss. To decide with the RL defender's actions (P6).
 
