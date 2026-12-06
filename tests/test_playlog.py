@@ -2,7 +2,7 @@
 
 from app.playlog import describe
 from sim.config import Config
-from sim.events import Goal, Shot, Tackle
+from sim.events import Goal, Out, Shot, Tackle
 from sim.state import Body, State
 from sim.vec2 import Vec2
 
@@ -26,7 +26,7 @@ def test_a_shot_says_how_far_out_and_how_fast() -> None:
     after = state(120, None, ball_vel=Vec2(0, -29.8))
     lines = describe(before, after, (Shot(tick=120),), CONFIG)
     assert lines == [
-        "t=2.00 s  SHOT from 17.0 m out, ball 29.8 m/s",
+        "t=2.00 s  SHOT from 17.0 m out, ball 29.8 m/s, uncontested",
         "t=2.00 s  ball: attacker -> loose, 0.5 m from the attacker",
     ]
 
@@ -76,3 +76,10 @@ def test_a_dribble_touch_is_not_a_deflection() -> None:
         possession="attacker",
     )
     assert describe(before, after, (), CONFIG) == []
+
+
+def test_out_says_which_line_and_who_touched_it_last() -> None:
+    """An Out event gets its own line."""
+    before, after = state(299, None), state(300, None)
+    lines = describe(before, after, (Out(300, "touchline", "attacker"),), CONFIG)
+    assert lines == ["t=5.00 s  OUT over the touchline, last touch attacker"]

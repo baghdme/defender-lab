@@ -7,7 +7,7 @@ looked odd can be read back afterwards. Full recording and exact replay come in 
 from pathlib import Path
 
 from sim.config import Config
-from sim.events import Events, Goal, Shot, Tackle
+from sim.events import Events, Goal, Out, Shot, Tackle
 from sim.state import State
 
 LOG_PATH = Path("logs") / "play.txt"
@@ -38,12 +38,15 @@ def describe(before: State, after: State, events: Events, config: Config) -> lis
         if isinstance(event, Shot):
             out = before.attacker.pos.length()
             speed = after.ball.vel.length()
-            lines.append(f"{when}  SHOT from {out:.1f} m out, ball {speed:.1f} m/s")
+            kind = "contested" if event.contested else "uncontested"
+            lines.append(f"{when}  SHOT from {out:.1f} m out, ball {speed:.1f} m/s, {kind}")
         elif isinstance(event, Tackle):
             chances = f"{event.win_chance:.0%} win, {event.loose_chance:.0%} loose"
             lines.append(f"{when}  TACKLE {event.outcome} ({chances})")
         elif isinstance(event, Goal):
             lines.append(f"{when}  GOAL")
+        elif isinstance(event, Out):
+            lines.append(f"{when}  OUT over the {event.line}, last touch {event.last_touch}")
     kicked = any(isinstance(e, (Shot, Tackle)) for e in events)
     trapped = before.possession is None and after.possession is not None
     change = (after.ball.vel - before.ball.vel).length()
