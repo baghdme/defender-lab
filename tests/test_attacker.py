@@ -254,3 +254,36 @@ def test_wide_run_stops_short_of_the_touchline() -> None:
     intent, memory = attacker_intent(plan("go wide"), AttackerMemory(), state, CONFIG)
     assert memory.phase == "finish"
     assert intent.move.x < 0  # heading back in, toward goal
+
+
+def test_settles_for_1_s_after_winning_the_ball_back() -> None:
+    """Found by Mohamad: after a poke he always shot at once. Now, having just got the ball
+    back, he keeps dribbling for 1 s before the shooting rule applies (unless within 10 m).
+    """
+    pressed = with_ball(body(0, 15), body(0, 13.8))  # 15 m out, defender within 1.5 m
+    loose = State(0, pressed.ball, pressed.attacker, pressed.defender, possession=None)
+
+    _, memory = attacker_intent(plan("straight"), AttackerMemory(), loose, CONFIG)
+    settle_steps = round(1.0 / CONFIG.dt)
+    for _ in range(settle_steps):
+        intent, memory = attacker_intent(plan("straight"), memory, pressed, CONFIG)
+        assert intent.shoot is None
+        assert intent.move.length() > 0  # still dribbling
+    intent, memory = attacker_intent(plan("straight"), memory, pressed, CONFIG)
+    assert intent.shoot is not None
+
+
+def test_inside_10_m_he_shoots_even_while_settling() -> None:
+    """Close to goal there is no settling: within 10 m he always shoots."""
+    close = with_ball(body(0, 9), body(0, 7.8))
+    loose = State(0, close.ball, close.attacker, close.defender, possession=None)
+    _, memory = attacker_intent(plan("straight"), AttackerMemory(), loose, CONFIG)
+    intent, _ = attacker_intent(plan("straight"), memory, close, CONFIG)
+    assert intent.shoot is not None
+
+
+def test_no_settling_at_the_start_of_an_attack() -> None:
+    """He starts the attack with the ball; that is not winning it back."""
+    state = with_ball(body(0, 15), body(0, 13.8))
+    intent, _ = attacker_intent(plan("straight"), AttackerMemory(), state, CONFIG)
+    assert intent.shoot is not None
