@@ -36,4 +36,15 @@ def test_scoreboard_text() -> None:
     """What the top of the screen shows during play."""
     score = SessionScore(attacks=20)
     score.record(Outcome("defender", "ball won"))
-    assert score.scoreboard() == "Attack 2 / 20   Defended 1   Conceded 0"
+    assert score.scoreboard() == "Attack 2 / 20   Defended 1   Conceded 0   Missed 0"
+
+
+def test_missed_chances_count_for_nobody_but_use_up_an_attack() -> None:
+    """A missed chance is neither defended nor conceded, and still counts toward the 20."""
+    score = SessionScore(attacks=2)
+    score.record(Outcome("nobody", "missed"))
+    assert (score.defended, score.conceded, score.missed) == (0, 0, 1)
+    assert score.attack_number == 2
+    score.record(Outcome("defender", "wide"))
+    assert score.finished
+    assert score.summary()[2] == "Missed chances 1"

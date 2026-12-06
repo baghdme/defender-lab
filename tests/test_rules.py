@@ -11,6 +11,7 @@ from sim.config import Config
 from sim.events import BallWon, Goal, Out, Shot, Timeout
 from sim.goal import crossed_line
 from sim.rules import Outcome, attack_outcome
+from sim.shoot import contested
 from sim.state import Body, Intent, Intents, Shoot, State
 from sim.step import step
 from sim.vec2 import Vec2
@@ -179,3 +180,49 @@ def test_players_can_go_2_m_past_a_line_but_no_further() -> None:
 def test_who_wins(events: tuple, outcome: Outcome | None) -> None:
     """The rules table from the spec; a goal wins over anything in the same update."""
     assert attack_outcome(events) == outcome
+
+
+# --- Missed chances (added after Mohamad's session: beaten, then a wide shot) -------------
+
+
+@pytest.mark.parametrize(
+    ("defender", "expected"),
+    [
+        (Vec2(1.5, 16), True),  # within 2 m of the shooter: pressure
+        (Vec2(0.5, 9), True),  # in the line between ball and goal: in the way
+        (Vec2(0, 22), False),  # behind the shooter: beaten
+        (Vec2(8, 12), False),  # far off to the side
+    ],
+    ids=["pressure", "in the way", "beaten, behind", "far to the side"],
+)
+def test_whether_a_shot_is_contested(defender: Vec2, expected: bool) -> None:
+    """Contested: the defender within 2 m of the shooter, or within 2 m of the line from
+    the ball to the middle of the goal and between them."""
+    shooter, shot_ball = body(0, 16), ball(0, 15.5)
+    assert contested(shot_ball, shooter, body(defender.x, defender.y), CONFIG) is expected
+
+
+def test_the_shot_event_says_whether_it_was_contested() -> None:
+    """Through step(): a shot with the defender far behind is not contested."""
+    state = State(0, ball(0, 15.5), body(0, 16), body(0, 25), possession="attacker")
+    shoot = Intents(Intent(shoot=Shoot(Vec2(2, 0), 1.0)), Intent())
+    (_, events), *_ = run(state, 1, shoot)
+    (shot,) = [e for e in events if isinstance(e, Shot)]
+    assert shot.contested is False
+
+
+@pytest.mark.parametrize(
+    ("history", "outcome"),
+    [
+        ((Shot(1, contested=False), Out(9, "goal line", "attacker")), Outcome("nobody", "missed")),
+        ((Shot(1, contested=True), Out(9, "goal line", "attacker")), Outcome("defender", "wide")),
+        ((Out(9, "goal line", "attacker"),), Outcome("defender", "wide")),
+        ((Shot(1, contested=False), Out(9, "touchline", "defender")), Outcome("defender", "out")),
+    ],
+    ids=["beaten, missed", "contested, wide", "dribbled over the line", "blocked out"],
+)
+def test_a_wide_shot_counts_only_if_the_defender_contested_it(
+    history: tuple, outcome: Outcome
+) -> None:
+    """Over the goal line off the attacker after an uncontested shot: nobody wins."""
+    assert attack_outcome(history) == outcome
