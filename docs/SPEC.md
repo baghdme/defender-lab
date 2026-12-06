@@ -627,8 +627,10 @@ Drawing only; the simulation does not change.
 
 - A top-down footballer: body turned to the running direction, head, two legs that swing
   faster the faster he runs, kit colours (red attacker, blue defender), a shadow.
-- A tackle shows a lunge or slide pose for about 0.3 s with a small dust puff, keeping
-  the green, yellow and red lunge colours. A recovering defender shows a stumble.
+- A tackle shows a slide for about 0.3 s: the body leans toward the ball and the leg
+  shoots out, holds, and pulls back, with the boot in the outcome colour (green won,
+  yellow poked loose, red missed) and a small dust puff. A recovering defender shows a
+  stumble in a darker kit.
 
 ### M1: first showable version
 
@@ -653,3 +655,6 @@ Drawing only; the simulation does not change.
 
 - Speed optimisation of `sim/` (numpy or numba tricks): not needed at these speeds.
 - Learning from recorded human games (imitation): to consider in P6.
+- Polish after M1: a nicer ball, and a faint tackle-range ring (1.2 m) around the
+  defender that lights up when the ball is inside it. In one session, 5 tackles were
+  made from out of reach (0% chance).
