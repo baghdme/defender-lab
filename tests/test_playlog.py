@@ -1,0 +1,46 @@
+"""Tests for the play log: one readable line per thing that happened during an update."""
+
+from app.playlog import describe
+from sim.config import Config
+from sim.events import Goal, Shot, Tackle
+from sim.state import Body, State
+from sim.vec2 import Vec2
+
+CONFIG = Config()
+
+
+def state(tick: int, possession: str | None, ball_vel: Vec2 = Vec2(0, 0)) -> State:
+    """A state with the attacker 17 m out and the ball at his feet."""
+    return State(
+        tick=tick,
+        ball=Body(pos=Vec2(0, 16.5), vel=ball_vel, radius=CONFIG.ball_radius),
+        attacker=Body(pos=Vec2(0, 17), vel=Vec2(0, 0), radius=CONFIG.player_radius),
+        defender=Body(pos=Vec2(3, 12), vel=Vec2(0, 0), radius=CONFIG.player_radius),
+        possession=possession,
+    )
+
+
+def test_a_shot_says_how_far_out_and_how_fast() -> None:
+    """The shot line gives the time, the distance from goal and the ball's speed."""
+    before = state(119, "attacker")
+    after = state(120, None, ball_vel=Vec2(0, -29.8))
+    (line,) = describe(before, after, (Shot(tick=120),), CONFIG)
+    assert line == "t=2.00 s  SHOT from 17.0 m out, ball 29.8 m/s"
+
+
+def test_tackle_goal_and_possession_changes_each_get_a_line() -> None:
+    """A tackle line with its chances, a goal, and who has the ball when it changes."""
+    before = state(59, "attacker")
+    after = state(60, None)
+    tackle = Tackle(tick=60, outcome="loose", win_chance=0.44, loose_chance=0.24)
+    lines = describe(before, after, (tackle, Goal(tick=60)), CONFIG)
+    assert lines == [
+        "t=1.00 s  TACKLE loose (44% win, 24% loose)",
+        "t=1.00 s  GOAL",
+        "t=1.00 s  ball: attacker -> loose, 0.5 m from the attacker",
+    ]
+
+
+def test_nothing_happening_gives_no_lines() -> None:
+    """No events and no change of possession: nothing to write."""
+    assert describe(state(1, "attacker"), state(2, "attacker"), (), CONFIG) == []
