@@ -643,9 +643,9 @@ Drawing only; the simulation does not change.
 - [x] The README states the measured steps per second of the runner.
 - [x] The same seed gives the same runner summary, and `--cores 4` gives the same summary
   as one core.
-- [ ] A recorded session (a bot defender with random tackle presses) replays with every
+- [x] A recorded session (a bot defender with random tackle presses) replays with every
   attack's hash matching; a session file stays under 1 MB.
-- [ ] The replay viewer runs: pause, fast-forward, next attack, hash OK shown.
+- [x] The replay viewer runs: pause, fast-forward, next attack, hash OK shown.
 - [ ] By eye: players read as footballers and a tackle is visible without F3.
 - [ ] `v0.1` is tagged; the README shows the GIF and links the video.
 

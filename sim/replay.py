@@ -7,8 +7,10 @@ recorded intents back into `step()` from the same start, and must reach the same
 a different hash means the code now plays the game differently.
 
 Both players are recorded, so replays depend only on the physics, not on the attacker's
-script. Runs of identical updates are stored once with a count, which keeps a session of
-20 attacks to tens of kilobytes. The format is plain JSON.
+script. Runs of identical updates are stored once with a count. The attacker re-aims a
+little almost every update, so runs are short and a session of 20 attacks is a few
+hundred kilobytes (about 500 KB measured); the numbers are stored exactly, because
+rounding them would break the replay. The format is plain JSON.
 """
 
 import json

@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="450" viewBox="0 0 1200 450" role="img" aria-label="Project progress: 43%">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="450" viewBox="0 0 1200 450" role="img" aria-label="Project progress: 47%">
 <rect width="1200" height="450" rx="14" fill="#1f7a3f"/>
 <text x="48" y="62" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-weight="700" font-size="44" fill="#f4fbf6">Defender Lab build progress</text>
 <text x="48" y="96" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-size="20" fill="#d7ecdd">Engine, playable 1v1, RL defender, style sliders, test scenarios</text>
-<text x="1152" y="70" text-anchor="end" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-weight="700" font-size="60" fill="#ffd32a">43%</text>
-<text x="1152" y="98" text-anchor="end" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-size="18" fill="#d7ecdd">17 of 34 tasks · 75 of 173 h planned</text>
+<text x="1152" y="70" text-anchor="end" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-weight="700" font-size="60" fill="#ffd32a">47%</text>
+<text x="1152" y="98" text-anchor="end" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-size="18" fill="#d7ecdd">18 of 34 tasks · 82 of 173 h planned</text>
 <g transform="translate(0,120)">
 <rect x="60.0" y="34.0" width="135.0" height="226.0" fill="#22863f"/>
 <rect x="330.0" y="34.0" width="135.0" height="226.0" fill="#22863f"/>
@@ -27,7 +27,7 @@
 <text x="330.0" y="212.4" text-anchor="middle" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-weight="700" font-size="16" fill="#f4fbf6">P3</text>
 <circle cx="420.0" cy="108.6" r="9" stroke="#f4fbf6" stroke-width="2" fill="#ffd32a"/>
 <text x="420.0" y="90.6" text-anchor="middle" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-weight="700" font-size="16" fill="#f4fbf6">P4</text>
-<circle cx="510.0" cy="185.4" r="9" stroke="#f4fbf6" stroke-width="2" fill="#ffffff33"/><path d="M510.0,185.4 L510.0,176.4 A9,9 0 0 1 517.8,189.9 Z" fill="#ffd32a"/>
+<circle cx="510.0" cy="185.4" r="9" stroke="#f4fbf6" stroke-width="2" fill="#ffffff33"/><path d="M510.0,185.4 L510.0,176.4 A9,9 0 1 1 502.2,189.9 Z" fill="#ffd32a"/>
 <text x="510.0" y="212.4" text-anchor="middle" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-weight="700" font-size="16" fill="#f4fbf6">P5</text>
 <circle cx="600.0" cy="108.6" r="11" stroke="#f4fbf6" stroke-width="2" fill="#ffffff33"/>
 <text x="600.0" y="88.6" text-anchor="middle" font-family="'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', Arial, sans-serif" font-weight="700" font-size="16" fill="#f4fbf6">M1</text>
