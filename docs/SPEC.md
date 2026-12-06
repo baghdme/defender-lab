@@ -453,6 +453,20 @@ At the start of each attack it picks, by dice roll:
 the goal is clear of the defender or the defender is within 1.5 m; within 10 m it always
 shoots. It aims at the corner further from the defender, at full power.
 
+**Details found while building it (T4.2),** from 800 headless attacks:
+
+- "At goal" means toward a point 6 m in front of the middle of the goal, and the
+  cut-inside lane point is 8 m out. Aiming at the goal line itself let the ball, a metre
+  or so ahead at a sprint, roll over the line before a shot.
+- The attacker slows to 60% of top speed to cut or turn back: sharp turns at a full
+  sprint made heavy touches that lost the ball (accepted in P3 as realistic, but a
+  scripted attacker that keeps doing it is not a fair opponent).
+- The wide run goes straight across the pitch and ends 26 m from the middle; stop and
+  turn turns back mostly sideways (70°) for 0.7 s. Both keep the ball off the lines.
+- A move that reaches its target without being triggered goes at goal from there.
+
+Against a defender who stands still, it dribbles the ball out in about 1% of attacks.
+
 ### How an attack starts
 
 Seeded, inside these ranges, so every attack is a fair 1v1:
@@ -514,9 +528,9 @@ On screen during play: attack number out of 20, defended, conceded, neutral.
 - [x] One Space press gives exactly one tackle, whether its frame runs 0, 1 or 3 steps;
   holding Space does not tackle again.
 - [x] Shift halves the defender's top speed.
-- [ ] Over 1,000 seeded attacks all four moves and both sides appear, and the same seed
+- [x] Over 1,000 seeded attacks all four moves and both sides appear, and the same seed
   gives the same attack.
-- [ ] Every start is inside the ranges, with the defender goal-side.
+- [x] Every start is inside the ranges, with the defender goal-side.
 - [ ] Each ending gives the right winner, and bounces off players count as last touches.
 - [ ] Players can go up to 2 m past a line and no further; the ball is out at the line.
 - [ ] The time limit comes from the config.
