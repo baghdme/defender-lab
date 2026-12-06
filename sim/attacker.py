@@ -63,6 +63,10 @@ WIDE_TARGET_Y = 14.0
 """How far up the pitch the go-wide target point is, in metres."""
 ARRIVED = 2.0
 """Within this distance of its approach target with no trigger, it goes at goal."""
+MIN_SHOT_ANGLE = 15.0
+"""It only shoots when the goal looks at least this wide from the ball (the angle
+between the lines to the two posts), in degrees; from a tighter angle, even within
+`ALWAYS_SHOOT`, it dribbles toward the middle first."""
 SETTLE_TIME = 1.0
 """After winning the ball back, it dribbles this long before the shooting rule applies
 (except within `ALWAYS_SHOOT`), instead of shooting in a panic, in seconds."""
@@ -151,16 +155,26 @@ def _distance_to_segment(point: Vec2, start: Vec2, end: Vec2) -> float:
     return (point - (start + along * share)).length()
 
 
-def _shot(state: State, settled: bool = True) -> Shoot | None:
+def goal_angle(point: Vec2, config: Config) -> float:
+    """How wide the goal looks from `point`: the angle between the lines to the posts, in
+    degrees."""
+    half = config.goal_width / 2
+    left = (Vec2(-half, 0.0) - point).normalized()
+    right = (Vec2(half, 0.0) - point).normalized()
+    return math.degrees(math.acos(max(-1.0, min(1.0, left.dot(right)))))
+
+
+def _shot(state: State, config: Config, settled: bool = True) -> Shoot | None:
     """The shot to take now, if the shooting rule says so.
 
     Within `SHOOT_RANGE` it shoots when the line from the ball to the target corner is
     clear of the defender, or the defender is within `PRESSURE_DISTANCE`; within
     `ALWAYS_SHOOT` it always shoots. It aims at the corner further from the defender's
-    path, at full power. While not `settled`, it only shoots within `ALWAYS_SHOOT`.
+    path, at full power. While not `settled`, it only shoots within `ALWAYS_SHOOT`. It
+    never shoots when the goal looks narrower than `MIN_SHOT_ANGLE` from the ball.
     """
     distance = (GOAL_CENTRE - state.attacker.pos).length()
-    if distance > SHOOT_RANGE:
+    if distance > SHOOT_RANGE or goal_angle(state.ball.pos, config) < MIN_SHOT_ANGLE:
         return None
     corners = (Vec2(CORNER_X, 0.0), Vec2(-CORNER_X, 0.0))
     gaps = [_distance_to_segment(state.defender.pos, state.ball.pos, c) for c in corners]
@@ -241,4 +255,4 @@ def attacker_intent(
     next_memory = AttackerMemory(
         phase=memory.phase, ticks=memory.ticks + 1, had_ball=True, settle=max(0, settle - 1)
     )
-    return Intent(move=wish, shoot=_shot(state, settled=settle == 0)), next_memory
+    return Intent(move=wish, shoot=_shot(state, config, settled=settle == 0)), next_memory
