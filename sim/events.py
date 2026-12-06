@@ -24,11 +24,16 @@ class Tackle:
 
     Attributes:
         tick: The tick of the state `step()` returned.
-        success: True if it won the ball (poked it loose), False if it missed.
+        outcome: "won" (the ball is poked to the defender), "loose" (poked away from
+            both players) or "missed".
+        win_chance: The chance it had of winning the ball, from 0 to 1.
+        loose_chance: The chance it had of poking the ball loose, from 0 to 1.
     """
 
     tick: int
-    success: bool
+    outcome: str
+    win_chance: float
+    loose_chance: float
 
 
 @dataclass(frozen=True, slots=True)

@@ -271,6 +271,9 @@ the attacker can shoot; and the game always knows whose ball it is.
 | Tackle angle factors | front 1.0, side 0.6, behind 0.3 | Multiply the chance by where the defender is relative to the attacker's running direction |
 | Recovery time | 0.6 s | After a missed tackle |
 | Recovery speed factor | 0.3 | Share of max speed while recovering |
+| Loose share | 0.5 | Of the chance a tackle does not win, the share that still pokes the ball loose (× distance factor). Added in P4. |
+| Loose speed | 5 m/s | Speed of a ball poked loose, sideways to the line between the players (± 15°). Added in P4. |
+| Scramble time | 0.3 s | After a ball is poked loose, nobody can trap it for this long. Added in P4. |
 | Shot speed | 15 to 30 m/s | Power 0 to 1 maps linearly onto this range |
 | Shot error, base | 4° | Typical direction error of any shot |
 | Shot error, power | +3° | Added at full power, in proportion to power |
@@ -288,7 +291,7 @@ All values are starting points, tuned by feel once the game is playable (P4).
 | `Shoot` | New. `target: Vec2` (the point aimed at) and `power` (0 to 1). |
 | `State` | Adds `possession` ("attacker", "defender" or none) and `recovery` (updates left of the defender's recovery, 0 when not recovering). The state hash covers both. |
 | `Shot` | New event. `tick`. |
-| `Tackle` | New event. `tick` and `success: bool`. |
+| `Tackle` | New event. `tick`, `outcome` ("won", "loose" or "missed"; until P4 a yes/no `success`), and the `win_chance` and `loose_chance` it had. |
 
 The random generator is used here for the first time. It is only ever read inside
 `step()`, in the fixed order below, so the same seed and inputs always give the same game.
@@ -308,11 +311,17 @@ The random generator is used here for the first time. It is only ever read insid
      centre). The angle is between the attacker's running direction and the line from
      the attacker to the defender: within 45° is front, beyond 135° is behind, between
      is side; a standing attacker counts as front. One even random number from 0 to 1
-     is drawn; below the chance is a success.
+     is drawn; below the chance is a success (won).
+   - **Poked loose (added in P4):** below `win chance + loose chance`, where
+     `loose chance = 0.5 × (1 − win chance) × distance factor`. Possession becomes none,
+     the ball squirts sideways to the line from attacker to defender (random side,
+     turned by up to 15°) at 5 m/s, nobody can trap it for 0.3 s, and the defender does
+     not recover: they touched the ball. Without the 0.3 s, a ball poked loose within
+     reach of both players would simply be trapped on the next step.
    - **Success:** possession becomes none and the ball is poked toward the defender at
      6 m/s relative to the defender (so a defender running in meets it at 6 m/s, slow
      enough to control), from where the defender usually controls it.
-   - **Miss:** the defender recovers for 0.6 s.
+   - **Miss:** the ball is untouched and the defender recovers for 0.6 s.
    - A `Tackle` event is returned either way. A tackle wish at any other time is ignored.
 3. **Shot.** If the attacker wishes to shoot, has the ball and it is within reach: the
    ball leaves at `15 + 15 × power` m/s toward the target, turned by
@@ -353,7 +362,8 @@ Events come back in the order they happened: `Tackle`, then `Shot`, then `Goal`.
   needs: it says where to take the ball and how fast.
 - A heavy touch can leave the ball loose for a moment; the dribbler wins it back by
   catching up, under the same control rule as any loose ball.
-- A missed tackle always costs recovery: diving in is a real decision.
+- A missed tackle always costs recovery: diving in is a real decision. A tackle that
+  only pokes the ball loose does not.
 
 ### Done when
 
@@ -364,7 +374,7 @@ Events come back in the order they happened: `Tackle`, then `Shot`, then `Goal`.
 - [x] Running at 8 m/s keeps the ball further ahead, on average, than running at 4 m/s.
 - [x] Over 10,000 touches the measured direction and strength errors match 3° and 8%.
 - [x] Measured tackle success at several distances and angles matches the formula within
-  2 percentage points.
+  2 percentage points (since P4: both the won and the poked-loose rates).
 - [x] A tackle beyond reach always misses. A miss gives 0.6 s at 30% speed with no new
   tackle; a success leaves the ball loose.
 - [x] Shot speed matches power, the measured shot error matches calm and pressure, a

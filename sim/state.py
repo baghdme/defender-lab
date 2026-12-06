@@ -43,6 +43,8 @@ class State:
         possession: Whose ball it is: "attacker", "defender", or None when it is loose.
         recovery: Updates left before the defender recovers from a missed tackle; 0 when
             they are not recovering.
+        scramble: Updates left during which nobody can trap a ball that was just poked
+            loose; 0 otherwise.
     """
 
     tick: int
@@ -51,6 +53,7 @@ class State:
     defender: Body
     possession: str | None = None
     recovery: int = 0
+    scramble: int = 0
 
 
 @dataclass(frozen=True, slots=True)
