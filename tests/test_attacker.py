@@ -231,3 +231,12 @@ def test_same_seed_same_attack_step_by_step() -> None:
         return hashes
 
     assert play(7) == play(7)
+
+
+def test_reaching_the_approach_target_without_a_trigger_goes_at_goal() -> None:
+    """Found in a headless run: go wide stalled at its wide point when nobody came close."""
+    attacker = body(15, 15)  # within 2 m of the go-wide target (15, 14)
+    state = with_ball(attacker, FAR)
+    intent, memory = attacker_intent(plan("go wide"), AttackerMemory(), state, CONFIG)
+    assert memory.phase == "finish"
+    assert angle_between(intent.move, GOAL - attacker.pos) == pytest.approx(0, abs=1e-6)
