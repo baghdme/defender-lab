@@ -51,6 +51,9 @@ HOLD_FRAMES = 30
 """Frames the result stays on screen after each attack (1 s at 30 fps)."""
 CAPTION_COLOUR = (240, 245, 240)
 BANNER_COLOUR = (255, 200, 40)
+MP4_QUALITY = 5
+"""imageio's H.264 quality (0 to 10): 5 looks the same as 8 for these flat colours at a
+ninth of the size (60 s at 720p: about 2 MB instead of 17.5 MB)."""
 
 
 class Camera:
@@ -242,7 +245,9 @@ def write_mp4(frames: list, path: Path, fps: int) -> None:
     import numpy as np
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    with imageio.get_writer(path, fps=fps, codec="libx264", quality=8, macro_block_size=2) as w:
+    with imageio.get_writer(
+        path, fps=fps, codec="libx264", quality=MP4_QUALITY, macro_block_size=2
+    ) as w:
         for frame in frames:
             w.append_data(np.asarray(frame))
 
