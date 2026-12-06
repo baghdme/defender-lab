@@ -10,7 +10,7 @@ import pytest
 pygame = pytest.importorskip("pygame")
 
 from app.render import ATTACKER_COLOUR, BALL_COLOUR, draw_frame  # noqa: E402
-from app.sprites import SLIDE_TIME, STRIDE, Animator  # noqa: E402
+from app.sprites import SLIDE_TIME, STRIDE, Animator, slide_stretch  # noqa: E402
 from app.view import View  # noqa: E402
 from sim.config import Config  # noqa: E402
 from sim.events import Tackle  # noqa: E402
@@ -84,3 +84,12 @@ def test_a_frame_with_animated_players_draws() -> None:
     assert ATTACKER_COLOUR in near
     bx, by = VIEW.world_to_screen(s.ball.pos)
     assert surface.get_at((round(bx), round(by)))[:3] == BALL_COLOUR
+
+
+def test_the_sliding_leg_shoots_out_holds_and_pulls_back() -> None:
+    """Tucked at the start, full stretch in the middle, tucked again at the end."""
+    assert slide_stretch(0.0) == 0
+    assert slide_stretch(0.2) == pytest.approx(0.2 / 0.35)
+    assert slide_stretch(0.5) == 1
+    assert slide_stretch(0.85) == pytest.approx(0.5)
+    assert slide_stretch(1.0) == 0

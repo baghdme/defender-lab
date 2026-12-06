@@ -29,6 +29,22 @@ FACING_MIN_SPEED = 0.3
 """Below this speed, in metres per second, a player keeps facing the way he last ran."""
 SLIDE_TIME = 0.3
 """How long the slide pose shows after a tackle, in seconds."""
+SLIDE_LEAN = 0.3
+"""How far the body leans toward the ball at the full stretch of a slide, in metres."""
+SLIDE_REACH = 1.0
+"""Longest the sliding leg reaches from the hip, in metres."""
+
+
+def slide_stretch(progress: float) -> float:
+    """How far out the sliding leg is (0 tucked, 1 full) at `progress` through the slide
+    (0 start, 1 end): it shoots out over the first 35%, holds, then pulls back over the
+    last 30%."""
+    if progress < 0.35:
+        return progress / 0.35
+    if progress < 0.7:
+        return 1.0
+    return max(0.0, (1.0 - progress) / 0.3)
+
 
 SLIDE_COLOURS: dict[str, Colour] = {
     "won": (60, 220, 90),
@@ -151,6 +167,10 @@ def draw_player(
     facing = facing.rotated(wobble)
     side = facing.rotated(math.pi / 2)
     centre = body.pos
+    stretch = 0.0
+    if slide is not None:
+        stretch = slide_stretch(1 - slide[2])
+        centre = centre + slide[0].normalized() * (SLIDE_LEAN * stretch)
     socks = SOCKS
     swing = math.sin(phase)
 
@@ -167,19 +187,23 @@ def draw_player(
             hand = centre + side * (0.4 * sign) - facing * (0.16 * swing * sign)
             pygame.draw.circle(surface, SKIN, _point(view, hand), _width(view, 0.07, 2))
     else:
-        toward, leg_colour, left = slide
-        reach = min(1.0, toward.length())
+        toward, boot_colour, left = slide
         direction = toward.normalized()
+        reach = min(SLIDE_REACH, max(0.3, toward.length() - SLIDE_LEAN))
         hip = centre + side * 0.12
-        foot = hip + direction * reach
-        pygame.draw.line(surface, leg_colour, _point(view, hip), _point(view, foot), leg_width + 2)
+        foot = hip + direction * (0.2 + (reach - 0.2) * stretch)
+        if stretch > 0.6:  # dust first, so the leg and boot are drawn over it
+            puff = _width(view, 0.1 + 0.2 * (1 - left), 2)
+            for k, offset in enumerate((-0.2, 0.0, 0.2)):
+                spot = foot + direction.rotated(math.pi / 2) * offset - direction * (0.15 + 0.1 * k)
+                pygame.draw.circle(surface, DUST, _point(view, spot), puff, 1)
         back_hip = centre - side * 0.12
-        back_foot = back_hip - facing * 0.3
+        back_foot = back_hip - facing * (0.15 + 0.2 * stretch)
         pygame.draw.line(surface, socks, _point(view, back_hip), _point(view, back_foot), leg_width)
-        puff = _width(view, 0.12 + 0.2 * (1 - left), 2)
-        for k, offset in enumerate((-0.15, 0.0, 0.15)):
-            spot = foot + direction.rotated(math.pi / 2) * offset - direction * (0.1 * k)
-            pygame.draw.circle(surface, DUST, _point(view, spot), puff, 1)
+        pygame.draw.line(surface, socks, _point(view, hip), _point(view, foot), leg_width + 1)
+        boot = _width(view, 0.13, 4)
+        pygame.draw.circle(surface, boot_colour, _point(view, foot), boot)
+        pygame.draw.circle(surface, OUTLINE, _point(view, foot), boot, 1)
 
     torso = _ellipse(view, centre, facing, 0.34, 0.19)
     pygame.draw.polygon(surface, kit, torso)
