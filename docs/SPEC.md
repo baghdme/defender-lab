@@ -539,7 +539,7 @@ must brake normally near the lines instead of stopping instantly at them (the ed
 1. **Ready, 1 s:** the new positions are shown and nothing moves.
 2. **Play** until the rules end the attack.
 3. **Result, 1.5 s:** a gold banner (GOAL, BALL WON, WIDE, OUT or TIME).
-4. Next attack. After 20, a summary: defended, conceded and neutral, and how each was
+4. Next attack. After 20, a summary: defended, conceded and missed chances, and how each was
    decided. Enter starts another 20.
 
 On screen during play: attack number out of 20, defended, conceded, missed chances.
