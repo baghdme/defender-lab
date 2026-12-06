@@ -178,7 +178,7 @@ def test_won_tackle_frees_the_ball_and_the_defender_collects_it() -> None:
     """
     state = dribble_state(defender_at(0.9, 10))
     new, events = step(state, defender_does(tackle=True), FixedRng(0.0), CONFIG)  # type: ignore[arg-type]
-    (event,) = events
+    event = events[0]  # since P4 a BallWon event may follow when collected at once
     assert isinstance(event, Tackle)
     assert (event.tick, event.outcome) == (new.tick, "won")
     assert event.win_chance == pytest.approx(0.85 * (1 - 0.1 / 0.7))
