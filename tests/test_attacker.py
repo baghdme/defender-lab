@@ -137,7 +137,8 @@ def test_cut_inside_turns_toward_the_middle() -> None:
     to_goal = FINISH_TARGET - attacker.pos
     assert memory.phase == "action"
     assert angle_between(intent.move, to_goal) == pytest.approx(65, abs=1e-6)
-    assert intent.move.x < to_goal.normalized().x  # turned toward the middle
+    assert intent.move.normalized().x < to_goal.normalized().x  # turned toward the middle
+    assert intent.move.length() == pytest.approx(0.6)  # slowed down to cut
 
 
 def test_go_wide_keeps_going_round_the_outside() -> None:
@@ -158,8 +159,10 @@ def test_stop_and_turn_stops_then_turns_back() -> None:
         intent, memory = attacker_intent(plan("stop and turn"), memory, state, CONFIG)
         wishes.append(intent.move)
     assert all(w.length() == 0 for w in wishes[:stop_steps])
-    assert wishes[-1].y > 0.6  # back up the pitch, away from goal
-    assert wishes[-1].x > 0.6  # turned toward its side (the right)
+    turn = wishes[-1].normalized()
+    assert turn.y > 0.25  # a little back up the pitch, away from goal
+    assert turn.x > 0.9  # mostly toward its side (the right)
+    assert wishes[-1].length() == pytest.approx(0.6)  # slowed down to turn
 
 
 def test_after_the_action_it_goes_at_goal() -> None:
@@ -243,3 +246,11 @@ def test_reaching_the_approach_target_without_a_trigger_goes_at_goal() -> None:
     intent, memory = attacker_intent(plan("go wide"), AttackerMemory(), state, CONFIG)
     assert memory.phase == "finish"
     assert angle_between(intent.move, FINISH_TARGET - attacker.pos) == pytest.approx(0, abs=1e-6)
+
+
+def test_wide_run_stops_short_of_the_touchline() -> None:
+    """Found in a headless run: from a wide start the run carried the ball over the line."""
+    state = with_ball(body(26.5, 20), body(26.5, 17.5))
+    intent, memory = attacker_intent(plan("go wide"), AttackerMemory(), state, CONFIG)
+    assert memory.phase == "finish"
+    assert intent.move.x < 0  # heading back in, toward goal
