@@ -69,6 +69,16 @@ that replaces it, so the reasoning stays on record.
 | 2026-12-07 | **Out off the defender is a defender win** (replaces neutral) | Mohamad: in a 1v1 with no keeper the defender is the last line, so putting the ball out stops the attack. Counting a corner (over the goal line) as neutral is kept for later. |
 | 2026-12-06 | **Tackles have three outcomes: won, poked loose, missed**; a poked ball cannot be trapped for 0.3 s | Playing it, the tackle felt like it never touched the ball: a miss left the ball alone and only the bodies collided. Real tackles often just knock the ball away. Poking it loose costs no recovery, and the short scramble makes it a real race instead of an instant trap. The win chance is unchanged. |
 
+## Headless, replays and M1
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-07 | **A headless runner with three named defender bots** (stands, jockeys, presses), same summary as the game | Testing defenders at scale was done with throwaway scripts all through P4; the runner is also the base of the training loop, and the bots are a first step to the P6 baseline. |
+| 2026-12-07 | **No speed optimisation** | Measured about 12,000 steps per second on one core; a few million training steps take minutes on 8 cores, and the network will cost more than the simulation. Plain `sim/` stays readable. |
+| 2026-12-07 | **Replays record both players' intents and a hash per attack**, automatically, with a viewer | Lets a strange moment be watched exactly instead of guessed from a log; checks determinism over whole games; recording the attacker too keeps replays valid when its script changes; clips for showing are rendered from them; human games may later help the RL defender (imitation). |
+| 2026-12-07 | **Animated players before M1** (drawing only) | Dots do not read as football in a clip; a visible tackle pose helps players and viewers. |
+| 2026-12-07 | **M1 shows a short README GIF plus a 60 s video**, rendered from replays; the repo stays private until M2 | A 60 s GIF is too large to load well; the first public version should already show the trained, controllable defender. |
+
 ## Tooling and workflow
 
 | Date | Decision | Why |
