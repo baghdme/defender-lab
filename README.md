@@ -5,10 +5,13 @@ reinforcement learning. A game designer changes **how** the defender plays (tigh
 aggressive, or patient and standing off) with sliders, **without retraining**. A suite of
 test scenarios measures that each slider really moves the behaviour it promises.
 
-![A cut inside and a goal, a slide tackle that wins the ball, a shot off the post and in](docs/media/hero.gif)
-
-*The engine so far (v0.1): the scripted attacker against a hand-written defender bot.
-The RL defender comes next. [Watch 60 s of attacks](docs/media/demo.mp4).*
+<p align="center">
+  <img src="docs/media/hero.gif" width="100%"
+       alt="A cut inside and a goal, a slide tackle that wins the ball, a shot off the post and in">
+</p>
+<p align="center"><em>The engine so far (v0.1): the scripted attacker against a hand-written
+defender bot. The RL defender comes next. <a href="docs/media/demo.mp4">Watch 60 s of
+attacks</a>.</em></p>
 
 ![Build progress](docs/progress.svg)
 
@@ -81,7 +84,7 @@ python -m app.play --demo         # the physics demo scenes (add --slow for a we
 python -m tools.run --defender presses --attacks 1000 --cores 8   # headless, with a bot defending
 python -m app.play --replay replays\<file>.json --attack 3     # watch a recorded session again
 python -m tools.highlights --attacks 2000   # find highlight moments, write clips\picks.json
-python -m tools.clip --picks docs\media\picks.json --numbers 1153,201,1699 --gif docs\media\hero.gif
+python -m tools.clip --picks docs\media\picks.json --numbers 1153,201,1699 --gif docs\media\hero.gif --size 854x480
 pytest                            # the tests
 python tools/progress.py          # redraw the progress picture and the roadmap table
 ```
