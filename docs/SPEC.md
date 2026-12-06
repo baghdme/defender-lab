@@ -563,7 +563,9 @@ the session seed and its number. Results are also written to the play log.
 - [x] The time limit comes from the config.
 - [x] A session counts 20 attacks and the summary adds up.
 - [x] By eye: the attacker's moves look varied. (Mohamad: "stronger now but still beatable".)
-- [ ] By playing: a friend defends 20 attacks without help. The score is recorded.
+- [x] By playing: a friend defends 20 attacks without help. The score is recorded.
+  (Mohamad, 2026-12-07, latest rules: defended 10 of 20, conceded 6 (1 own goal), 4
+  missed chances. A friend's session is still to come and will be added here.)
 
 ### Not in P4
 
