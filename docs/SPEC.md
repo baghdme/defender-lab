@@ -544,6 +544,9 @@ must brake normally near the lines instead of stopping instantly at them (the ed
 On screen during play: attack number out of 20, defended, conceded, neutral.
 
 `python -m app.play` is the game. The P2 and P3 scenes stay as `python -m app.play --demo`.
+Presses of Space during the ready and result pauses are dropped; only presses during
+play tackle. `--seed N` picks the session seed (default 0); each attack is seeded from
+the session seed and its number. Results are also written to the play log.
 
 ### Done when
 
@@ -553,10 +556,10 @@ On screen during play: attack number out of 20, defended, conceded, neutral.
 - [x] Over 1,000 seeded attacks all four moves and both sides appear, and the same seed
   gives the same attack.
 - [x] Every start is inside the ranges, with the defender goal-side.
-- [ ] Each ending gives the right winner, and bounces off players count as last touches.
-- [ ] Players can go up to 2 m past a line and no further; the ball is out at the line.
-- [ ] The time limit comes from the config.
-- [ ] A session counts 20 attacks and the summary adds up.
+- [x] Each ending gives the right winner, and bounces off players count as last touches.
+- [x] Players can go up to 2 m past a line and no further; the ball is out at the line.
+- [x] The time limit comes from the config.
+- [x] A session counts 20 attacks and the summary adds up.
 - [x] By eye: the attacker's moves look varied. (Mohamad: "stronger now but still beatable".)
 - [ ] By playing: a friend defends 20 attacks without help. The score is recorded.
 

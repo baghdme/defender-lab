@@ -71,7 +71,8 @@ python -m venv .venv
 .venv\Scripts\activate            # Windows; on macOS or Linux: source .venv/bin/activate
 pip install -e ".[dev,app]"
 
-python -m app.play                # the window (add --slow to imitate a weak computer)
+python -m app.play                # play: defend 20 attacks (arrows/WASD, Shift, Space, P, R)
+python -m app.play --demo         # the physics demo scenes (add --slow for a weak computer)
 pytest                            # the tests
 python tools/progress.py          # redraw the progress picture and the roadmap table
 ```
