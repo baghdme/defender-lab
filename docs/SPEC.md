@@ -467,8 +467,12 @@ shoots. It aims at the corner further from the defender, at full power.
 - After winning the ball back it settles for 1 s (keeps dribbling) before the shooting
   rule applies, except within 10 m. Found by Mohamad: right after a poke the defender
   was always within 1.5 m, so it always shot at once.
+- It only shoots when the goal looks at least 15° wide from the ball (the angle between
+  the lines to the two posts), even within 10 m; from a tighter angle it keeps dribbling
+  toward the middle. Found by Mohamad: from out wide near the goal line it shot at a
+  goal that looked tiny.
 
-Against a defender who stands still, it dribbles the ball out in about 1% of attacks.
+Against a defender who stands still, it dribbles the ball out in about 2% of attacks.
 
 ### How an attack starts
 
