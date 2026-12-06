@@ -189,6 +189,7 @@ def step(
     recovery = max(0, state.recovery - 1)
     scramble = state.scramble
     last_touch = state.last_touch
+    in_flight = state.shot_in_flight
 
     if intents.defender.tackle and not recovering and owns == "attacker":
         chances = (
@@ -198,7 +199,7 @@ def step(
         outcome, ball = attempt_tackle(ball, attacker, defender, rng, config)
         events.append(Tackle(tick, outcome, *chances))
         if outcome != "missed":
-            last_touch = "defender"
+            last_touch, in_flight = "defender", False
         if outcome == "missed":
             recovery = round(config.recovery_time / config.dt)
         else:
@@ -212,14 +213,14 @@ def step(
         was_contested = contested(ball, attacker, defender, config)
         ball = shoot_ball(ball, attacker, defender, shoot, rng, config)
         owns = None
-        last_touch = "attacker"
+        last_touch, in_flight = "attacker", True
         events.append(Shot(tick=tick, contested=was_contested))
 
     if owns is not None:
         owner = attacker if owns == "attacker" else defender
         touched = touch(ball, owner, getattr(intents, owns).move, rng, config)
         if touched is not None:
-            ball, last_touch = touched, owns
+            ball, last_touch, in_flight = touched, owns, False
     ball = dataclasses.replace(ball, vel=_slow_ball(ball.vel, config))
 
     players = (("attacker", attacker), ("defender", defender))
@@ -233,7 +234,7 @@ def step(
     swept = sweep_ball(ball, things, config.dt)
     for hit in swept.hits:
         if hit in ("attacker", "defender"):
-            last_touch = hit
+            last_touch, in_flight = hit, False
 
     moved = dataclasses.replace(
         state,
@@ -248,19 +249,19 @@ def step(
     contacts = find_contacts(moved, config, ball_ignores=passes_through)
     for contact in contacts:
         if contact.a == "ball" and contact.b in ("attacker", "defender"):
-            last_touch = contact.b
+            last_touch, in_flight = contact.b, False
     new_state = resolve_contacts(moved, contacts, config)
     new_state = _update_possession(new_state, rng, config)
     gained = new_state.possession is not None and new_state.possession != owns
     if gained:
-        last_touch = new_state.possession
-    new_state = dataclasses.replace(new_state, last_touch=last_touch)
+        last_touch, in_flight = new_state.possession, False
+    new_state = dataclasses.replace(new_state, last_touch=last_touch, shot_in_flight=in_flight)
 
     if crossed_goal_line(swept.path, config):
         events.append(Goal(tick=tick, last_touch=last_touch))
     line = crossed_line(swept.path, config)
     if line is not None:
-        events.append(Out(tick=tick, line=line, last_touch=last_touch))
+        events.append(Out(tick=tick, line=line, last_touch=last_touch, from_shot=in_flight))
     if gained and new_state.possession == "defender":
         events.append(BallWon(tick=tick))
     if tick == round(config.attack_time_limit / config.dt):

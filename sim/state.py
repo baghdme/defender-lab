@@ -48,6 +48,9 @@ class State:
         last_touch: Who touched the ball last: "attacker", "defender" or None. A touch,
             a shot, a tackle that reaches it, gaining control, and any bounce off a
             player count.
+        shot_in_flight: True from a shot until the ball is next played: touched,
+            controlled, tackled, or bounced off a player. A bounce off a post does not
+            end it.
     """
 
     tick: int
@@ -58,6 +61,7 @@ class State:
     recovery: int = 0
     scramble: int = 0
     last_touch: str | None = None
+    shot_in_flight: bool = False
 
 
 @dataclass(frozen=True, slots=True)
