@@ -114,12 +114,15 @@ pip install -e ".[dev,app]"            # add ,clips to render clips
 python -m app.play                # play: defend 20 attacks (arrows/WASD, Shift, Space, P, R)
 python -m app.play --demo         # the physics demo scenes (add --slow for a weak computer)
 python -m tools.run --defender presses --attacks 1000 --cores 8   # headless, with a bot defending
-python -m app.play --replay replays\<file>.json --attack 3     # watch a recorded session again
-python -m tools.highlights --attacks 2000   # find highlight moments, write clips\picks.json
-python -m tools.clip --picks docs\media\picks.json --numbers 1153,201,1699 --gif docs\media\hero.gif --size 854x480
+python -m app.play --replay replays/<file>.json --attack 3     # watch a recorded session again
+python -m tools.highlights --attacks 2000   # find highlight moments, write clips/picks.json
+python -m tools.clip --picks docs/media/picks.json --numbers 1153,201,1699 --gif docs/media/hero.gif --size 854x480
 pytest                            # the tests
 python tools/progress.py          # redraw the progress picture and the roadmap table
 ```
+
+Every session you play is saved to `replays/`, one file named by date and time; pass it to
+`--replay` to watch it again.
 
 ## Speed
 
